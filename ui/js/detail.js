@@ -656,8 +656,8 @@ export async function renderDetail(mediaType, id, callbacks, opts = {}) {
       yr || null,
       'Detay inceliyor',
     ].filter(Boolean);
-    const hoverLbl = `${meta.name || 'Crimson Cinema'}${meta.imdbRating ? ` · ★ IMDb ${meta.imdbRating}` : ''}`;
-    api.discordSetBrowsing(meta.name || 'Crimson Cinema', bits.join(' · '), posterUrl, meta.id, hoverLbl);
+    const hoverLbl = `${meta.name || 'ZapCine'}${meta.imdbRating ? ` · ★ IMDb ${meta.imdbRating}` : ''}`;
+    api.discordSetBrowsing(meta.name || 'ZapCine', bits.join(' · '), posterUrl, meta.id, hoverLbl);
   }
 
   mergeTvmazeScheduleIntoMeta(meta);

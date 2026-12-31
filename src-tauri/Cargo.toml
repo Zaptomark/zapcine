@@ -1,12 +1,12 @@
 [package]
-name = "crimson-cinema"
+name = "zapcine"
 version = "4.0.0"
-description = "Crimson Cinema — Standalone Pure-Rust + Tauri v2 + libmpv 4K HDR Media Center"
-authors = ["Crimson Cinema"]
+description = "ZapCine — Standalone Pure-Rust + Tauri v2 + libmpv 4K HDR Media Center"
+authors = ["Zaptomark"]
 edition = "2021"
 
 [lib]
-name = "crimson_cinema_lib"
+name = "zapcine_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

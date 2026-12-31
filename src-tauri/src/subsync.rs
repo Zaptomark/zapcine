@@ -515,7 +515,7 @@ pub async fn extract_mkv_subtitle_cues(
     Ok(cues)
 }
 
-/// Saves a lossless MP4 scene clip (stream-copy, 0% quality loss) into Pictures/Crimson Cinema/Clips/.
+/// Saves a lossless MP4 scene clip (stream-copy, 0% quality loss) into Pictures/ZapCine/Clips/.
 pub async fn save_lossless_clip(
     stream_url: &str,
     current_sec: f64,
@@ -529,7 +529,7 @@ pub async fn save_lossless_clip(
     let dir = dirs::picture_dir()
         .or_else(dirs::home_dir)
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("Crimson Cinema")
+        .join("ZapCine")
         .join("Clips");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
@@ -664,6 +664,7 @@ fn find_ffmpeg_bin() -> Option<PathBuf> {
         }
     }
     if let Some(roaming) = dirs::data_dir() {
+        candidates.push(roaming.join("zapcine").join("runtime").join("ffmpeg.exe"));
         candidates.push(roaming.join("crimson-cinema").join("runtime").join("ffmpeg.exe"));
     }
     candidates.push(PathBuf::from("ffmpeg.exe"));

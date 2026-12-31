@@ -1549,13 +1549,13 @@ export async function renderSettings(callbacks) {
       <div class="cc-row" style="margin-bottom:14px;flex-wrap:wrap;gap:14px;border-color:${state.crimsonAccount?.signed_in ? 'rgba(16,185,129,0.42)' : 'var(--crimson-border)'};background:${state.crimsonAccount?.signed_in ? 'rgba(16,185,129,0.06)' : 'linear-gradient(90deg, rgba(220,26,40,0.08), rgba(17,17,24,0.92))'}">
         <div class="cc-row-info" style="min-width:260px">
           <div class="cc-row-title" style="gap:8px;flex-wrap:wrap">
-            <span>Crimson Hesabı &amp; Uçtan Uca Şifreli Bulut Kasa</span>
+            <span>ZapCine Hesabı &amp; Uçtan Uca Şifreli Bulut Kasa</span>
             <span class="sbadge ${state.crimsonAccount?.signed_in ? 'rd' : 'meta'}">${state.crimsonAccount?.signed_in ? `@${escHtml(state.crimsonAccount.username)} · Sürüm #${state.crimsonAccount.rev || 1}` : 'Argon2id + AES-256-GCM'}</span>
           </div>
           <div class="cc-row-desc">
             ${state.crimsonAccount?.signed_in
               ? `Eklentilerin, ayarların, kitaplığın ve Canlı TV favorilerin Windows DPAPI + AES-256-GCM ile uçtan uca şifrelenip senkronize ediliyor (${state.crimsonAccount.mode === 'github_gist' ? 'GitHub Özel Kasa' : state.crimsonAccount.mode === 'server' ? 'Zero-Knowledge Sunucu' : 'Yerel Kasa'}).`
-              : 'Eklentilerinin, ayarlarının ve kitaplığının kaybolmaması için kendi uçtan uca şifreli Crimson Hesabını oluştur. Zero-Knowledge mimari: parolan cihazından çıkmaz, telifli medya barındırılmaz.'}
+              : 'Eklentilerinin, ayarlarının ve kitaplığının kaybolmaması için kendi uçtan uca şifreli ZapCine Hesabını oluştur. Zero-Knowledge mimari: parolan cihazından çıkmaz, telifli medya barındırılmaz.'}
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1593,7 +1593,7 @@ export async function renderSettings(callbacks) {
       <div class="cc-row" style="margin-bottom:14px">
         <div class="cc-row-info">
           <div class="cc-row-title">Oynatıcı Modu — Ayrı MPV Penceresi <span class="sbadge meta">${health.libmpvReady ? 'libmpv Hazır' : 'DLL Eksik'}</span></div>
-          <div class="cc-row-desc">Kapalıyken 4K HDR video doğrudan Crimson Cinema penceresinin içine gömülü oynar. Açıkken bağımsız yerel MPV penceresi kullanır.</div>
+          <div class="cc-row-desc">Kapalıyken 4K HDR video doğrudan ZapCine penceresinin içine gömülü oynar. Açıkken bağımsız yerel MPV penceresi kullanır.</div>
         </div>
         <label class="toggle-switch">
           <input type="checkbox" id="set-external-mpv" ${state.config.externalMpv ? 'checked' : ''} />
@@ -1763,7 +1763,7 @@ export async function renderSettings(callbacks) {
             Trakt.tv İki Yönlü Scrobble &amp; Geçmiş
             <span class="sbadge ${state.traktStatus?.connected ? 'rd' : 'meta'}">${state.traktStatus?.connected ? `Bağlı · ${escHtml(state.traktStatus.username)}` : 'Bağlı Değil'}</span>
           </div>
-          <div class="cc-row-desc" id="set-trakt-desc">İzlediğin her bölüm ve film otomatik Trakt.tv profiline işlenir; mevcut Trakt geçmişini tek tıkla Crimson Cinema'ya çekebilirsin.</div>
+          <div class="cc-row-desc" id="set-trakt-desc">İzlediğin her bölüm ve film otomatik Trakt.tv profiline işlenir; mevcut Trakt geçmişini tek tıkla ZapCine'e çekebilirsin.</div>
         </div>
         ${state.traktStatus?.connected ? `
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1941,7 +1941,7 @@ export async function renderSettings(callbacks) {
   el.querySelector('#set-external-mpv').onchange = async (e) => {
     state.config.externalMpv = e.target.checked;
     await persistConfig();
-    toast(state.config.externalMpv ? 'Bağımsız MPV penceresi seçildi' : 'Gömülü Crimson Cinema oynatıcısı seçildi');
+    toast(state.config.externalMpv ? 'Bağımsız MPV penceresi seçildi' : 'Gömülü ZapCine oynatıcısı seçildi');
   };
   el.querySelector('#set-livetv-toggle')?.addEventListener('change', async (e) => {
     state.config.liveTv = e.target.checked;
@@ -1958,7 +1958,7 @@ export async function renderSettings(callbacks) {
     await persistConfig();
     api.discordSetEnabled(state.config.discordRpc);
     if (state.config.discordRpc) {
-      api.discordSetBrowsing('Crimson Cinema', 'Katalogda geziniyor');
+      api.discordSetBrowsing('ZapCine', 'Katalogda geziniyor');
     }
     toast(state.config.discordRpc ? 'Discord Rich Presence açıldı' : 'Discord Rich Presence kapatıldı');
     setTimeout(() => { if (state.route === 'settings') renderSettings(callbacks); }, 700);
@@ -1972,7 +1972,7 @@ export async function renderSettings(callbacks) {
     try {
       await api.discordSetClientId(cid);
       if (state.config.discordRpc !== false) {
-        api.discordSetBrowsing('Crimson Cinema', 'Katalogda geziniyor');
+        api.discordSetBrowsing('ZapCine', 'Katalogda geziniyor');
       }
       toast(cid ? '✓ Özel Discord App ID uygulandı!' : 'Varsayılan Discord RPC kimliğine dönüldü');
       setTimeout(() => { if (state.route === 'settings') renderSettings(callbacks); }, 800);

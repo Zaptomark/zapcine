@@ -1,4 +1,4 @@
-# Crimson Cinema — Zero-Knowledge E2EE Sync Server
+# ZapCine — Zero-Knowledge E2EE Sync Server
 
 Deploy your own **100% Zero-Knowledge, End-to-End Encrypted** account & settings sync backend on **Cloudflare Workers + KV** in under 2 minutes (**\$0/month** on Cloudflare's Free Tier: 100,000 requests/day).
 
@@ -17,5 +17,5 @@ npx wrangler kv namespace create CRIMSON_VAULTS
 npx wrangler deploy
 ```
 
-Wrangler outputs your permanent HTTPS endpoint (e.g. `https://crimson-sync-server.<your-subdomain>.workers.dev`).
-Paste that HTTPS URL into **Crimson Cinema → Hesap → Crimson Bulut Sunucusu**!
+Wrangler outputs your permanent HTTPS endpoint (e.g. `https://zapcine-sync-server.<your-subdomain>.workers.dev`).
+Paste that HTTPS URL into **ZapCine → Hesap → ZapCine Bulut Sunucusu**!

@@ -793,6 +793,7 @@ fn find_ffmpeg() -> Option<PathBuf> {
         }
     }
     if let Some(r) = dirs::data_dir() {
+        cands.push(r.join("zapcine").join("runtime").join("ffmpeg.exe"));
         cands.push(r.join("crimson-cinema").join("runtime").join("ffmpeg.exe"));
     }
     if let Some(hit) = cands.into_iter().find(|p| p.exists()) {
@@ -896,7 +897,7 @@ pub async fn probe_network_and_components(client: &Client, db: &AppDb, addons: &
     // Check latest official shinchiro/mpv-winbuild-cmake release tag silently
     let latest_mpv_tag = client
         .get("https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest")
-        .header("User-Agent", "CrimsonCinema")
+        .header("User-Agent", "ZapCine")
         .timeout(Duration::from_secs(4))
         .send()
         .await

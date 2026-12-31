@@ -30,9 +30,11 @@ use zeroize::{Zeroize, Zeroizing};
 
 const SESSION_DB_KEY: &str = "cc_account_session_dpapi";
 const LOCAL_VAULT_DB_KEY: &str = "cc_account_local_vault";
-const VAULT_FORMAT: &str = "CCVAULT1";
+const VAULT_FORMAT: &str = "ZCVAULT1";
+const LEGACY_VAULT_FORMAT: &str = "CCVAULT1";
 const KDF_SPEC: &str = "argon2id-m65536-t3-p1";
-const GIST_FILENAME: &str = "crimson-cinema-vault.ccvault.json";
+const GIST_FILENAME: &str = "zapcine-vault.zcvault.json";
+const LEGACY_GIST_FILENAME: &str = "crimson-cinema-vault.ccvault.json";
 const MAX_VAULT_BYTES: usize = 2 * 1024 * 1024; // 2 MiB hard cap
 
 /// Explicit allowlist of personal settings/bookmarks eligible for E2EE sync.
@@ -283,8 +285,8 @@ fn derive_keys(password: &str, salt: &[u8]) -> Result<DerivedKeys, String> {
     Ok(DerivedKeys { auth_key, vault_key })
 }
 
-fn vault_aad(username: &str, rev: u64) -> Vec<u8> {
-    format!("{VAULT_FORMAT}|{username}|{rev}").into_bytes()
+fn vault_aad_for(format_tag: &str, username: &str, rev: u64) -> Vec<u8> {
+    format!("{format_tag}|{username}|{rev}").into_bytes()
 }
 
 pub fn encrypt_vault(
@@ -300,7 +302,7 @@ pub fn encrypt_vault(
     let nonce_bytes = random_bytes::<12>()?;
     let cipher = Aes256Gcm::new_from_slice(vault_key)
         .map_err(|_| "AES-256-GCM anahtar hatası".to_string())?;
-    let aad = vault_aad(username, rev);
+    let aad = vault_aad_for(VAULT_FORMAT, username, rev);
     let ciphertext = cipher
         .encrypt(
             Nonce::from_slice(&nonce_bytes),
@@ -329,7 +331,7 @@ pub fn decrypt_vault(
     expected_username: &str,
     vault_key: &[u8; 32],
 ) -> Result<Vec<u8>, String> {
-    if envelope.format != VAULT_FORMAT {
+    if envelope.format != VAULT_FORMAT && envelope.format != LEGACY_VAULT_FORMAT {
         return Err(format!("Desteklenmeyen kasa formatı: {}", envelope.format));
     }
     if envelope.username != expected_username {
@@ -346,7 +348,7 @@ pub fn decrypt_vault(
         .map_err(|_| "Geçersiz şifreli veri".to_string())?;
     let cipher = Aes256Gcm::new_from_slice(vault_key)
         .map_err(|_| "AES-256-GCM anahtar hatası".to_string())?;
-    let aad = vault_aad(expected_username, envelope.rev);
+    let aad = vault_aad_for(&envelope.format, expected_username, envelope.rev);
     cipher
         .decrypt(
             Nonce::from_slice(&nonce_vec),
@@ -689,7 +691,7 @@ async fn github_find_vault_gist(
         .get("https://api.github.com/gists?per_page=40")
         .header("Authorization", format!("Bearer {token}"))
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "CrimsonCinema-E2EE-Sync/4.0")
+        .header("User-Agent", "ZapCine-E2EE-Sync/4.0")
         .timeout(Duration::from_secs(12))
         .send()
         .await
@@ -705,7 +707,9 @@ async fn github_find_vault_gist(
         return Ok(None);
     };
     for g in arr {
-        if g.pointer(&format!("/files/{GIST_FILENAME}")).is_some() {
+        if g.pointer(&format!("/files/{GIST_FILENAME}")).is_some()
+            || g.pointer(&format!("/files/{LEGACY_GIST_FILENAME}")).is_some()
+        {
             if let Some(id) = g.get("id").and_then(|v| v.as_str()) {
                 if let Some(env) = github_pull_vault_by_id(client, token, id).await? {
                     return Ok(Some((id.to_string(), env)));
@@ -725,7 +729,7 @@ async fn github_pull_vault_by_id(
         .get(format!("https://api.github.com/gists/{gist_id}"))
         .header("Authorization", format!("Bearer {token}"))
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "CrimsonCinema-E2EE-Sync/4.0")
+        .header("User-Agent", "ZapCine-E2EE-Sync/4.0")
         .timeout(Duration::from_secs(12))
         .send()
         .await
@@ -739,6 +743,7 @@ async fn github_pull_vault_by_id(
     let g: Value = resp.json().await.map_err(|e| e.to_string())?;
     let content = g
         .pointer(&format!("/files/{GIST_FILENAME}/content"))
+        .or_else(|| g.pointer(&format!("/files/{LEGACY_GIST_FILENAME}/content")))
         .and_then(|v| v.as_str())
         .unwrap_or("");
     if content.trim().is_empty() {
@@ -757,7 +762,7 @@ async fn github_push_vault(
 ) -> Result<String, String> {
     let serialized = serde_json::to_string_pretty(envelope).map_err(|e| e.to_string())?;
     let payload = json!({
-        "description": "Crimson Cinema — Zero-Knowledge E2EE Encrypted Vault (AES-256-GCM)",
+        "description": "ZapCine — Zero-Knowledge E2EE Encrypted Vault (AES-256-GCM)",
         "public": false,
         "files": {
             GIST_FILENAME: {
@@ -775,7 +780,7 @@ async fn github_push_vault(
     let resp = req
         .header("Authorization", format!("Bearer {token}"))
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "CrimsonCinema-E2EE-Sync/4.0")
+        .header("User-Agent", "ZapCine-E2EE-Sync/4.0")
         .timeout(Duration::from_secs(15))
         .json(&payload)
         .send()
@@ -1008,7 +1013,7 @@ pub async fn login_account(
                 .filter(|s| s.len() >= 10)
                 .ok_or("GitHub özel kasa için 'gist' yetkili token girin.")?;
             let Some((gid, env)) = github_find_vault_gist(client, &tok).await? else {
-                return Err("Bu GitHub hesabında kayıtlı bir Crimson Cinema kasası bulunamadı. Yeni kasa için 'Hesap Oluştur' sekmesini kullanın.".to_string());
+                return Err("Bu GitHub hesabında kayıtlı bir ZapCine kasası bulunamadı. Yeni kasa için 'Hesap Oluştur' sekmesini kullanın.".to_string());
             };
             let salt = B64
                 .decode(env.salt_b64.trim())
@@ -1087,7 +1092,7 @@ pub async fn sync_now(
     direction: &str,
 ) -> Result<SyncOutcome, String> {
     let mut session = load_session(db)?
-        .ok_or_else(|| "Senkronizasyon için önce Crimson Hesabına giriş yapmalısın.".to_string())?;
+        .ok_or_else(|| "Senkronizasyon için önce ZapCine Hesabına giriş yapmalısın.".to_string())?;
     let vault_key = session_vault_key(&session)?;
     let salt = session_salt(&session)?;
 
@@ -1182,7 +1187,7 @@ pub fn update_sync_prefs(
     include_secrets: Option<bool>,
     auto_sync: Option<bool>,
 ) -> Result<AccountStatus, String> {
-    let mut session = load_session(db)?.ok_or("Aktif Crimson Hesabı bulunamadı.")?;
+    let mut session = load_session(db)?.ok_or("Aktif ZapCine Hesabı bulunamadı.")?;
     if let Some(inc) = include_secrets {
         session.include_secrets = inc;
     }
@@ -1221,7 +1226,7 @@ pub fn import_encrypted_vault_file(
     password: &str,
 ) -> Result<(String, usize), String> {
     let env: EncryptedVaultEnvelope = serde_json::from_str(vault_json)
-        .map_err(|_| "Geçersiz .ccvault dosyası.".to_string())?;
+        .map_err(|_| "Geçersiz .zcvault dosyası.".to_string())?;
     limiter.check(&env.username)?;
     let salt = B64
         .decode(env.salt_b64.trim())
@@ -1252,7 +1257,7 @@ mod tests {
 
         let payload = br#"{"schema":"crimson-vault-v1","keys":{"cc_config":"{\"theme\":\"crimson\"}"}}"#;
         let env = encrypt_vault("cinema_user", &salt, &keys.vault_key, 7, payload).expect("encrypt");
-        assert_eq!(env.format, "CCVAULT1");
+        assert_eq!(env.format, "ZCVAULT1");
         assert_eq!(env.rev, 7);
 
         // Exact roundtrip succeeds

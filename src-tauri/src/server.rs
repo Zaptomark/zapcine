@@ -39,7 +39,7 @@ impl P2pServerBridge {
     fn cache_dir() -> PathBuf {
         let dir = dirs::data_dir()
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("crimson-cinema")
+            .join("zapcine")
             .join("p2p-cache");
         let _ = std::fs::create_dir_all(&dir);
         dir

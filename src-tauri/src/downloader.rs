@@ -58,7 +58,7 @@ impl DownloadManager {
         let base = dirs::video_dir()
             .or_else(dirs::download_dir)
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("Crimson Cinema");
+            .join("ZapCine");
         let _ = std::fs::create_dir_all(&base);
         base
     }

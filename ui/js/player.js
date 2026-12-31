@@ -370,11 +370,11 @@ export async function stopPlayerAndExit() {
     await api.setPip(false).catch(() => {});
   }
   if (state.config.discordRpc !== false) {
-    api.discordSetBrowsing('Crimson Cinema', 'Katalogda geziniyor');
+    api.discordSetBrowsing('ZapCine', 'Katalogda geziniyor');
   } else {
     api.discordClear();
   }
-  api.remoteUpdateState({ active: false, title: 'Crimson Cinema', subtitle: 'Menüde', paused: true, time: 0, duration: 0, volume: 100, sub_offset: 0 });
+  api.remoteUpdateState({ active: false, title: 'ZapCine', subtitle: 'Menüde', paused: true, time: 0, duration: 0, volume: 100, sub_offset: 0 });
   xrayOpen = false;
   episodesOpen = false;
   sourcesOpen = false;
@@ -1936,7 +1936,7 @@ function tickPlayerUi() {
     const { meta, episode, stream } = activeSession;
     api.remoteUpdateState({
       active: true,
-      title: meta.name || 'Crimson Cinema',
+      title: meta.name || 'ZapCine',
       subtitle: episode ? `S${episode.season} E${episode.episode ?? episode.number} · ${stream.quality || ''}` : (stream.quality || 'HD'),
       paused: !!mpv.paused,
       time: mpv.time || 0,
@@ -2030,7 +2030,7 @@ function tickPlayerUi() {
     const wpPrefix = state.watchParty?.active ? 'Watch Party · ' : '';
     const sub = epPart
       ? `${wpPrefix}${epPart} · ${qTags}`
-      : `${wpPrefix}${qTags} · Crimson Cinema`;
+      : `${wpPrefix}${qTags} · ZapCine`;
     const elapsed = mpv.time > 0 ? Math.floor(mpv.time) : 0;
     const rem = mpv.duration > mpv.time ? Math.floor((mpv.duration - mpv.time) / (mpv.speed || 1)) : null;
     const posterUrl = meta.poster || (String(meta.id || '').startsWith('tt') ? `https://images.metahub.space/poster/medium/${meta.id}/img` : null);
@@ -2427,7 +2427,7 @@ export async function startLivePlayback({ channel, allChannels = [], callbacks }
       const details = `${channel.name} · ${cur.title}`;
       const nextBit = nxt?.title && nxt.title !== cur.title
         ? `Sonraki: ${nxt.title}`
-        : (cur.genre || 'Crimson Cinema');
+        : (cur.genre || 'ZapCine');
       const subtitle = `Canlı Yayın · ${cur.start_hm}–${cur.end_hm} · ${nextBit}`;
       const elapsed = cur.start_unix > 0 && nowSec >= cur.start_unix ? (nowSec - cur.start_unix) : 0;
       const remaining = cur.end_unix > nowSec ? (cur.end_unix - nowSec) : null;
@@ -2436,7 +2436,7 @@ export async function startLivePlayback({ channel, allChannels = [], callbacks }
     } else {
       api.discordSetWatching(
         `${channel.name} · Canlı Yayın`,
-        'Canlı TV · Crimson Cinema',
+        'Canlı TV · ZapCine',
         artUrl,
         0,
         null,
@@ -2624,10 +2624,10 @@ export async function startPlayback({ meta, episode, stream, streamId, callbacks
     // Windows 11 SMTC Media Card + Hardware Media Keys (Play/Pause/Next/Prev/Headset)
     const smtcArtist = episode
       ? `S${episode.season} E${episode.episode ?? episode.number}${episode.name ? ` · ${episode.name}` : ''}`
-      : (stream.quality || 'Crimson Cinema');
+      : (stream.quality || 'ZapCine');
     const smtcPoster = meta.poster || (String(meta.id || '').startsWith('tt') ? `https://images.metahub.space/poster/medium/${meta.id}/img` : '');
     activateMediaSession({
-      title: meta.name || 'Crimson Cinema',
+      title: meta.name || 'ZapCine',
       artist: smtcArtist,
       poster: smtcPoster,
       handlers: {

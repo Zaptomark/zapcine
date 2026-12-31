@@ -972,7 +972,7 @@ export function renderHome(callbacks) {
     html += `
       <div class="cc-row" style="margin-bottom:22px;border-color:var(--crimson-border);background:linear-gradient(90deg, rgba(220,26,40,0.10), rgba(17,17,24,0.92))">
         <div class="cc-row-info">
-          <div class="cc-row-title">Crimson Cinema'ya Hoş Geldin — %100 Yerel & Bağımsız</div>
+          <div class="cc-row-title">ZapCine'e Hoş Geldin — %100 Yerel & Bağımsız</div>
           <div class="cc-row-desc">Hesap gerekmeden Canlı TV izleyebilir, yerel 4K MKV dosyalarını pencereye sürükleyebilir veya Eklentiler sekmesinden uyumlu manifest.json kaynakları ekleyebilirsin.</div>
         </div>
         <div style="display:flex;gap:8px;flex-shrink:0">

@@ -1,4 +1,6 @@
-# Crimson Cinema
+<img src="ui/assets/zapcine-logo.png" width="84" align="right" alt="ZapCine">
+
+# ZapCine
 
 [Türkçe](README.md) · **English**
 
@@ -12,7 +14,7 @@
 [![Sync](https://img.shields.io/badge/Cloud%20Sync-Zero--Knowledge%20E2EE-14b8a6?style=for-the-badge)](sync-server/README.md)
 [![License](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
 
-**Crimson Cinema** is a standalone, **local-first**, **100% pure-Rust + Tauri v2 + native `libmpv`** 4K HDR desktop media center for Windows.
+**ZapCine** is a standalone, **local-first**, **100% pure-Rust + Tauri v2 + native `libmpv`** 4K HDR desktop media center for Windows.
 
 It combines an embedded hardware-accelerated 4K HDR / Dolby Vision video engine, a **pure-Rust P2P BitTorrent-to-HTTP streaming engine (`librqbit`, zero Node.js)**, an independent catalog and metadata engine, an audio-synced **Subtitle Studio v4**, real-time GPU GLSL upscaling (**Anime4K / FSRCNNX / AMD CAS**), free-to-air Live TV with EPG & artwork, and **Zero-Knowledge end-to-end encrypted vault sync** — all with zero mandatory accounts.
 
@@ -40,7 +42,7 @@ flowchart LR
 | **100% Pure-Rust P2P Engine (`librqbit`)** | Embedded sequential BitTorrent-to-HTTP `206 Partial Content` Range server (`127.0.0.1:11470`) compiled straight into the Rust binary — no Node.js sidecar, no external daemon. Direct HTTP streams play immediately. |
 | **Independent Catalog & Open Addons** | Built-in IMDb GraphQL + TVMaze schedules + optional TMDB API key. Install any standard HTTP+JSON `manifest.json` addon locally ([docs/ADDON_PROTOCOL.md](docs/ADDON_PROTOCOL.md)) with parallel Rust latency benchmarking. |
 | **Subtitle Studio v4 (Pure Rust)** | FFmpeg **audio-waveform VAD speech alignment**, piecewise commercial/act drift repair, 2-point FPS drift snapping (`25 ↔ 23.976`), 4K Remux/WEB-DL release scoring, zero-token sentence-stitched `EN → TR` translation, dual-subtitle mode, and optional Gemini/DeepL/SubDL API keys. |
-| **Zero-Knowledge Encrypted Vault Sync** | Works 100% locally in SQLite by default, or create a **Crimson Account** protected by **Argon2id (64 MiB, 3 rounds) → HKDF-SHA256 → AES-256-GCM + Windows DPAPI** to sync addons, settings, library, progress, and Live TV favorites via a **private GitHub Secret Gist (\$0, serverless)**, a self-hosted **Cloudflare Workers Sync Server** ([sync-server/](sync-server/README.md)), or offline `.ccvault` files. |
+| **Zero-Knowledge Encrypted Vault Sync** | Works 100% locally in SQLite by default, or create a **ZapCine Account** protected by **Argon2id (64 MiB, 3 rounds) → HKDF-SHA256 → AES-256-GCM + Windows DPAPI** to sync addons, settings, library, progress, and Live TV favorites via a **private GitHub Secret Gist (\$0, serverless)**, a self-hosted **Cloudflare Workers Sync Server** ([sync-server/](sync-server/README.md)), or offline `.zcvault` files. |
 | **Live FTA TV & Custom M3U** | 49 official free-to-air Turkish broadcaster CDN streams (including 2K QHD TRT feeds), live EPG schedules with cached program artwork, favorites pinning, custom ordering, Turkish audio track preference, Picture-in-Picture (`Alt+P`), and custom `.m3u`/`.m3u8` import. |
 | **Local Disk, Trakt, Discord & Remote** | Offline local/external drive 4K MKV scanner, two-way **Trakt.tv** scrobbling, **Discord Rich Presence** with live progress & artwork, LAN **Mobile QR Wi-Fi Remote**, **Watch Party**, and an optional one-time Stremio import bridge. |
 
@@ -50,7 +52,7 @@ flowchart LR
 
 Full cryptographic specification and disclosure policy: [SECURITY.md](SECURITY.md)
 
-- **Zero-Knowledge E2EE:** Your master password and `vault_key` never leave your device. Remote storage only receives an opaque AES-256-GCM envelope bound with AAD (`CCVAULT1|username|rev`).
+- **Zero-Knowledge E2EE:** Your master password and `vault_key` never leave your device. Remote storage only receives an opaque AES-256-GCM envelope bound with AAD (`ZCVAULT1|username|rev`).
 - **Windows DPAPI Local Lock:** Local session keys are never stored in plaintext inside SQLite; they are sealed to the current Windows user & machine via `CryptProtectData`.
 - **Strict Sync Allowlist:** Caches, local filesystem paths, third-party auth sessions, and media files are never uploaded.
 
@@ -82,10 +84,10 @@ cargo test --lib
 ```powershell
 cd src-tauri
 cargo build --release
-Copy-Item target/release/crimson-cinema.exe ../release/CrimsonCinema.exe
+Copy-Item target/release/zapcine.exe ../release/ZapCine.exe
 ```
 
-Run `release/CrimsonCinema.exe` directly as a portable app, or compile `installer/SetupWizard.cs` for a single-file Windows installer (see `.github/workflows/release.yml`).
+Run `release/ZapCine.exe` directly as a portable app, or compile `installer/SetupWizard.cs` for a single-file Windows installer (see `.github/workflows/release.yml`).
 
 ---
 
@@ -111,7 +113,7 @@ Run `release/CrimsonCinema.exe` directly as a portable app, or compile `installe
 
 ## Legal Disclaimer
 
-Crimson Cinema is an open-source **media player, metadata browser, and local library organizer**.
+ZapCine is an open-source **media player, metadata browser, and local library organizer**.
 - This repository **does not host, index, distribute, or bundle any copyrighted movies, TV shows, or unauthorized third-party streaming addons**.
 - Built-in Live TV defaults exclusively to official free-to-air (FTA) public broadcaster streams.
 - Users are solely responsible for complying with all applicable copyright and local laws regarding any local files, M3U playlists, or third-party `manifest.json` addons they choose to connect.

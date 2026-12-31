@@ -3,7 +3,7 @@
   Fetches external native runtime binaries (libmpv-2.dll, ffmpeg.exe, ffprobe.exe)
   and open-source GLSL upscaling shaders into ./release for local builds & CI.
 .DESCRIPTION
-  Crimson Cinema keeps its Git repository lightweight and license-clean by not
+  ZapCine keeps its Git repository lightweight and license-clean by not
   committing large third-party binaries. Run this script once before building.
 #>
 [CmdletBinding()]
@@ -32,7 +32,7 @@ function Get-SevenZip {
 }
 
 try {
-    $headers = @{ 'User-Agent' = 'CrimsonCinema-FetchRuntime/1.0' }
+    $headers = @{ 'User-Agent' = 'ZapCine-FetchRuntime/1.0' }
 
     # 1. Official libmpv-2.dll from shinchiro/mpv-winbuild-cmake
     if (-not $SkipMpv -and -not (Test-Path (Join-Path $ReleaseDir 'libmpv-2.dll'))) {

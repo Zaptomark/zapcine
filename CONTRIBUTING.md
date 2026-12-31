@@ -1,6 +1,6 @@
-# Contributing to Crimson Cinema
+# Contributing to ZapCine
 
-Thank you for your interest in contributing to **Crimson Cinema**!
+Thank you for your interest in contributing to **ZapCine**!
 
 ## Development Setup (Windows)
 

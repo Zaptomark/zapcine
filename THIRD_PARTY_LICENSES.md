@@ -1,6 +1,6 @@
 # Third-Party Licenses & Notices
 
-Crimson Cinema itself is licensed under the **MIT License** (see `LICENSE`).
+ZapCine itself is licensed under the **MIT License** (see `LICENSE`).
 The application builds upon and dynamically integrates several open-source libraries and runtime components listed below.
 
 ---

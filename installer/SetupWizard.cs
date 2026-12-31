@@ -46,28 +46,28 @@ namespace CrimsonSetup
 
         static void RunUninstall()
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Crimson Cinema");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "ZapCine");
             var res = MessageBox.Show(
-                "Crimson Cinema bilgisayarınızdan kaldırılsın mı?\n(İzleme ayarlarınız ve veritabanınız korunur.)",
-                "Crimson Cinema — Kaldır",
+                "ZapCine bilgisayarınızdan kaldırılsın mı?\n(İzleme ayarlarınız ve veritabanınız korunur.)",
+                "ZapCine — Kaldır",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
             if (res != DialogResult.Yes) return;
 
             try
             {
-                foreach (var p in Process.GetProcessesByName("CrimsonCinema"))
+                foreach (var p in Process.GetProcessesByName("ZapCine"))
                 {
                     try { p.Kill(); p.WaitForExit(1500); } catch { }
                 }
-                var deskLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Crimson Cinema.lnk");
-                var startLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Crimson Cinema.lnk");
+                var deskLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "ZapCine.lnk");
+                var startLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "ZapCine.lnk");
                 if (File.Exists(deskLnk)) File.Delete(deskLnk);
                 if (File.Exists(startLnk)) File.Delete(startLnk);
 
-                Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\CrimsonCinema", false);
-                Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\SystemFileAssociations\.mkv\shell\CrimsonCinema", false);
-                Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\SystemFileAssociations\.mp4\shell\CrimsonCinema", false);
+                Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ZapCine", false);
+                Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\SystemFileAssociations\.mkv\shell\ZapCine", false);
+                Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\SystemFileAssociations\.mp4\shell\ZapCine", false);
                 Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\magnet", false);
 
                 // Delete install folder via brief cmd cleanup after this process exits
@@ -81,11 +81,11 @@ namespace CrimsonSetup
                         UseShellExecute = false
                     });
                 }
-                MessageBox.Show("Crimson Cinema başarıyla kaldırıldı.", "Crimson Cinema", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("ZapCine başarıyla kaldırıldı.", "ZapCine", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Kaldırma hatası: " + ex.Message, "Crimson Cinema", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Kaldırma hatası: " + ex.Message, "ZapCine", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }
@@ -100,7 +100,7 @@ namespace CrimsonSetup
 
         public SetupForm()
         {
-            Text = "Crimson Cinema — Kurulum Sihirbazı";
+            Text = "ZapCine — Kurulum Sihirbazı";
             ClientSize = new Size(520, 395);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -117,7 +117,7 @@ namespace CrimsonSetup
 
             var title = new Label
             {
-                Text = "CRIMSON CINEMA",
+                Text = "ZAPCINE",
                 Font = new Font("Segoe UI", 16f, FontStyle.Bold),
                 ForeColor = Color.White,
                 Location = new Point(26, 22),
@@ -144,7 +144,7 @@ namespace CrimsonSetup
             };
             Controls.Add(lblDir);
 
-            var defaultDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Crimson Cinema");
+            var defaultDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "ZapCine");
             txtDir = new TextBox
             {
                 Text = defaultDir,
@@ -169,7 +169,7 @@ namespace CrimsonSetup
                 using (var dlg = new FolderBrowserDialog { SelectedPath = txtDir.Text })
                 {
                     if (dlg.ShowDialog() == DialogResult.OK)
-                        txtDir.Text = Path.Combine(dlg.SelectedPath, "Crimson Cinema");
+                        txtDir.Text = Path.Combine(dlg.SelectedPath, "ZapCine");
                 }
             };
             Controls.Add(txtDir);
@@ -177,9 +177,9 @@ namespace CrimsonSetup
 
             chkDesktop = MakeCheck("Masaüstü kısayolu oluştur", 158, true);
             chkStart = MakeCheck("Başlat menüsü kısayolu oluştur", 184, true);
-            chkAssoc = MakeCheck(".mkv ve .mp4 dosyalarına \"Crimson Cinema ile Aç\" ekle", 210, true);
-            chkMagnet = MakeCheck("magnet: bağlantılarını Crimson Cinema ile aç", 236, false);
-            chkLaunch = MakeCheck("Kurulum tamamlanınca Crimson Cinema'yı başlat", 262, true);
+            chkAssoc = MakeCheck(".mkv ve .mp4 dosyalarına \"ZapCine ile Aç\" ekle", 210, true);
+            chkMagnet = MakeCheck("magnet: bağlantılarını ZapCine ile aç", 236, false);
+            chkLaunch = MakeCheck("Kurulum tamamlanınca ZapCine'i başlat", 262, true);
 
             bar = new ProgressBar
             {
@@ -242,6 +242,10 @@ namespace CrimsonSetup
             {
                 await Task.Run(() =>
                 {
+                    foreach (var p in Process.GetProcessesByName("ZapCine"))
+                    {
+                        try { p.Kill(); p.WaitForExit(1500); } catch { }
+                    }
                     foreach (var p in Process.GetProcessesByName("CrimsonCinema"))
                     {
                         try { p.Kill(); p.WaitForExit(1500); } catch { }
@@ -282,20 +286,20 @@ namespace CrimsonSetup
                     var uninstExe = Path.Combine(targetDir, "Uninstall.exe");
                     File.Copy(Application.ExecutablePath, uninstExe, true);
 
-                    var exePath = Path.Combine(targetDir, "CrimsonCinema.exe");
-                    var icoPath = Path.Combine(targetDir, "crimson.ico");
+                    var exePath = Path.Combine(targetDir, "ZapCine.exe");
+                    var icoPath = Path.Combine(targetDir, "zapcine.ico");
 
                     if (chkDesktop.Checked)
-                        CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Crimson Cinema.lnk"), exePath, targetDir, icoPath);
+                        CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "ZapCine.lnk"), exePath, targetDir, icoPath);
                     if (chkStart.Checked)
-                        CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Crimson Cinema.lnk"), exePath, targetDir, icoPath);
+                        CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "ZapCine.lnk"), exePath, targetDir, icoPath);
 
                     // Register Windows Apps & Features Uninstall Entry
-                    using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\CrimsonCinema"))
+                    using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ZapCine"))
                     {
-                        key.SetValue("DisplayName", "Crimson Cinema");
+                        key.SetValue("DisplayName", "ZapCine");
                         key.SetValue("DisplayVersion", "4.0.0");
-                        key.SetValue("Publisher", "Crimson Cinema");
+                        key.SetValue("Publisher", "Zaptomark");
                         key.SetValue("DisplayIcon", icoPath);
                         key.SetValue("InstallLocation", targetDir);
                         key.SetValue("UninstallString", "\"" + uninstExe + "\" --uninstall");
@@ -307,12 +311,12 @@ namespace CrimsonSetup
                     {
                         foreach (var ext in new[] { ".mkv", ".mp4" })
                         {
-                            using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\SystemFileAssociations\" + ext + @"\shell\CrimsonCinema"))
+                            using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\SystemFileAssociations\" + ext + @"\shell\ZapCine"))
                             {
-                                k.SetValue("", "Crimson Cinema ile Aç");
+                                k.SetValue("", "ZapCine ile Aç");
                                 k.SetValue("Icon", icoPath);
                             }
-                            using (var c = Registry.CurrentUser.CreateSubKey(@"Software\Classes\SystemFileAssociations\" + ext + @"\shell\CrimsonCinema\command"))
+                            using (var c = Registry.CurrentUser.CreateSubKey(@"Software\Classes\SystemFileAssociations\" + ext + @"\shell\ZapCine\command"))
                             {
                                 c.SetValue("", "\"" + exePath + "\" \"%1\"");
                             }
@@ -337,14 +341,14 @@ namespace CrimsonSetup
                 lblStatus.Text = "Kurulum tamamlandı!";
                 if (chkLaunch.Checked)
                 {
-                    var exePath = Path.Combine(targetDir, "CrimsonCinema.exe");
+                    var exePath = Path.Combine(targetDir, "ZapCine.exe");
                     Process.Start(new ProcessStartInfo { FileName = exePath, WorkingDirectory = targetDir, UseShellExecute = true });
                 }
                 Close();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Kurulum hatası: " + ex.Message, "Crimson Cinema Kurulum", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Kurulum hatası: " + ex.Message, "ZapCine Kurulum", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 btnInstall.Enabled = true;
                 btnBrowse.Enabled = true;
                 txtDir.Enabled = true;
@@ -360,7 +364,7 @@ namespace CrimsonSetup
             sc.TargetPath = target;
             sc.WorkingDirectory = workDir;
             sc.IconLocation = icon + ",0";
-            sc.Description = "Crimson Cinema — Native Rust 4K HDR Sinema İstemcisi";
+            sc.Description = "ZapCine — Native Rust 4K HDR Sinema İstemcisi";
             sc.Save();
         }
     }

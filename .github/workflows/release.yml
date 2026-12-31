@@ -34,41 +34,41 @@ jobs:
         shell: pwsh
         run: ./scripts/fetch-runtime.ps1
 
-      - name: Build Crimson Cinema (release)
+      - name: Build ZapCine (release)
         working-directory: src-tauri
         run: cargo build --release
 
       - name: Package Portable ZIP & Windows GUI Installer
         shell: pwsh
         run: |
-          Copy-Item -Force src-tauri/target/release/crimson-cinema.exe release/CrimsonCinema.exe
-          Compress-Archive -Path release/* -DestinationPath CrimsonCinema-Windows-x64-Portable.zip -Force
+          Copy-Item -Force src-tauri/target/release/zapcine.exe release/ZapCine.exe
+          Compress-Archive -Path release/* -DestinationPath ZapCine-Windows-x64-Portable.zip -Force
 
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           & $csc /nologo /target:winexe /optimize+ `
-            "/win32icon:release/crimson.ico" `
-            "/resource:CrimsonCinema-Windows-x64-Portable.zip,payload.zip" `
+            "/win32icon:release/zapcine.ico" `
+            "/resource:ZapCine-Windows-x64-Portable.zip,payload.zip" `
             /r:System.IO.Compression.dll `
             /r:System.IO.Compression.FileSystem.dll `
             /r:System.Windows.Forms.dll `
             /r:System.Drawing.dll `
             /r:Microsoft.CSharp.dll `
-            /out:CrimsonCinema-Setup.exe `
+            /out:ZapCine-Setup.exe `
             installer/SetupWizard.cs
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: CrimsonCinema-Windows-x64
+          name: ZapCine-Windows-x64
           path: |
-            CrimsonCinema-Windows-x64-Portable.zip
-            CrimsonCinema-Setup.exe
+            ZapCine-Windows-x64-Portable.zip
+            ZapCine-Setup.exe
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            CrimsonCinema-Windows-x64-Portable.zip
-            CrimsonCinema-Setup.exe
+            ZapCine-Windows-x64-Portable.zip
+            ZapCine-Setup.exe
           generate_release_notes: true

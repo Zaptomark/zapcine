@@ -154,7 +154,7 @@ const REMOTE_HTML: &str = r##"<!DOCTYPE html>
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-<title>Crimson Cinema Kumanda</title>
+<title>ZapCine Kumanda</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{background:#09090d;color:#f4f4f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;padding:18px 16px 32px;display:flex;flex-direction:column;gap:14px;max-width:460px;margin:0 auto}
@@ -252,7 +252,7 @@ async function poll(){
   try{
     const r=await fetch('/api/state');const d=await r.json();
     document.getElementById('st-badge').textContent=d.active?(d.paused?'Duraklatıldı':'Oynatılıyor'):'Menüde';
-    document.getElementById('np-title').textContent=d.title||'Crimson Cinema';
+    document.getElementById('np-title').textContent=d.title||'ZapCine';
     document.getElementById('np-sub').textContent=d.subtitle||'Bilgisayarda hazır';
     document.getElementById('btn-pp').textContent=d.paused?'▶':'⏸';
     document.getElementById('t-cur').textContent=fmt(d.time);

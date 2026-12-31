@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Crimson Cinema",
+  "productName": "ZapCine",
   "version": "4.0.0",
-  "identifier": "com.crimsoncinema.desktop",
+  "identifier": "com.zaptomark.zapcine",
   "build": {
     "frontendDist": "../ui"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Crimson Cinema",
+        "title": "ZapCine",
         "width": 1360,
         "height": 840,
         "minWidth": 1000,

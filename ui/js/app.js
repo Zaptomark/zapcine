@@ -56,17 +56,17 @@ function syncDiscordForRoute(route) {
 
   const wp = state.watchParty?.active ? ` · Watch Party (${state.watchParty.roomCode})` : '';
   const map = {
-    home: ['Crimson Cinema', `Ana Sayfa · Ne izlesem diye bakınıyor${wp}`],
-    discover: ['Keşfet · Crimson Cinema', `Film & dizi keşfediyor${wp}`],
-    library: ['Kitaplık · Crimson Cinema', `İzleme listesine göz atıyor${wp}`],
-    calendar: ['Yayın Takvimi · Crimson Cinema', `Yeni bölüm tarihlerini kontrol ediyor${wp}`],
-    livetv: ['Canlı TV · Crimson Cinema', `Uydu kanallarına göz atıyor${wp}`],
-    search: ['Arama · Crimson Cinema', `Katalogda arama yapıyor${wp}`],
-    addons: ['Crimson Cinema', 'Eklentileri yönetiyor'],
-    settings: ['Crimson Cinema', 'Ayarları özelleştiriyor'],
+    home: ['ZapCine', `Ana Sayfa · Ne izlesem diye bakınıyor${wp}`],
+    discover: ['Keşfet · ZapCine', `Film & dizi keşfediyor${wp}`],
+    library: ['Kitaplık · ZapCine', `İzleme listesine göz atıyor${wp}`],
+    calendar: ['Yayın Takvimi · ZapCine', `Yeni bölüm tarihlerini kontrol ediyor${wp}`],
+    livetv: ['Canlı TV · ZapCine', `Uydu kanallarına göz atıyor${wp}`],
+    search: ['Arama · ZapCine', `Katalogda arama yapıyor${wp}`],
+    addons: ['ZapCine', 'Eklentileri yönetiyor'],
+    settings: ['ZapCine', 'Ayarları özelleştiriyor'],
   };
-  const [details, stText] = map[route] || ['Crimson Cinema', 'Katalogda geziniyor'];
-  api.discordSetBrowsing(details, stText, null, null, 'Crimson Cinema · Rust Native 4K');
+  const [details, stText] = map[route] || ['ZapCine', 'Katalogda geziniyor'];
+  api.discordSetBrowsing(details, stText, null, null, 'ZapCine · Rust Native 4K');
 }
 
 function setActiveView(route) {

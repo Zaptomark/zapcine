@@ -18,11 +18,21 @@ fn now_secs() -> i64 {
 
 impl AppDb {
     pub fn open() -> Result<Self, String> {
-        let base = dirs::data_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("crimson-cinema");
+        let data_root = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+        let base = data_root.join("zapcine");
         std::fs::create_dir_all(&base).map_err(|e| format!("Failed creating data dir: {e}"))?;
-        let db_path = base.join("crimson.db");
+        let db_path = base.join("zapcine.db");
+        // Seamless one-time migration from legacy Crimson Cinema DB so existing users keep 100% of their data!
+        if !db_path.exists() {
+            let legacy = data_root.join("crimson-cinema").join("crimson.db");
+            if legacy.exists() {
+                let _ = std::fs::copy(&legacy, &db_path);
+                let legacy_wal = data_root.join("crimson-cinema").join("crimson.db-wal");
+                if legacy_wal.exists() {
+                    let _ = std::fs::copy(&legacy_wal, base.join("zapcine.db-wal"));
+                }
+            }
+        }
         let conn = Connection::open(&db_path).map_err(|e| format!("SQLite open failed: {e}"))?;
 
         conn.execute_batch(

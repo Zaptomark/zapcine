@@ -2075,16 +2075,16 @@ fn account_import_vault(
 /* ---------------- ENTRYPOINT ---------------- */
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Log any unexpected Rust panic to %APPDATA%\crimson-cinema\crash.log
+    // Log any unexpected Rust panic to %APPDATA%\zapcine\crash.log
     std::panic::set_hook(Box::new(|info| {
         if let Some(dir) = dirs::data_dir() {
-            let log_dir = dir.join("crimson-cinema");
+            let log_dir = dir.join("zapcine");
             let _ = std::fs::create_dir_all(&log_dir);
             let _ = std::fs::write(log_dir.join("crash.log"), format!("PANIC: {info}\n"));
         }
     }));
 
-    let db = Arc::new(AppDb::open().expect("Failed opening Crimson SQLite DB"));
+    let db = Arc::new(AppDb::open().expect("Failed opening ZapCine SQLite DB"));
     db.cache_prune_old();
     let http = stremio::build_client();
     let cache = Arc::new(TurboCache::new());
@@ -2155,13 +2155,13 @@ pub fn run() {
                 }
             }
 
-            let show_i = MenuItem::with_id(app, "show", "Crimson Cinema'yı Aç", true, None::<&str>)?;
+            let show_i = MenuItem::with_id(app, "show", "ZapCine'i Aç", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "Çıkış", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_i, &quit_i])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("Crimson Cinema — Native Rust")
+                .tooltip("ZapCine — Native Rust")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
                         if let Some(w) = app.get_webview_window("main") {
@@ -2368,5 +2368,5 @@ pub fn run() {
             account_import_vault,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Crimson Cinema");
+        .expect("error while running ZapCine");
 }

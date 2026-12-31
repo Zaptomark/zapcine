@@ -1,5 +1,5 @@
 /**
- * Crimson Cinema — Zero-Knowledge End-to-End Encrypted (E2EE) Sync Server
+ * ZapCine — Zero-Knowledge End-to-End Encrypted (E2EE) Sync Server
  * Runtime: Cloudflare Workers + Workers KV (Free Tier: 100,000 req/day = $0/month)
  *
  * SECURITY & COPYRIGHT GUARANTEES:
@@ -98,7 +98,7 @@ async function readJsonLimited(req) {
 
 function validateVaultEnvelope(vault, username) {
   if (!vault || typeof vault !== 'object') return false;
-  if (vault.format !== 'CCVAULT1' || vault.cipher !== 'aes-256-gcm') return false;
+  if ((vault.format !== 'ZCVAULT1' && vault.format !== 'CCVAULT1') || vault.cipher !== 'aes-256-gcm') return false;
   if (vault.username !== username) return false;
   if (typeof vault.salt_b64 !== 'string' || typeof vault.nonce_b64 !== 'string' || typeof vault.ciphertext_b64 !== 'string') {
     return false;
@@ -129,7 +129,7 @@ export default {
     const path = url.pathname;
 
     if (req.method === 'GET' && path === '/health') {
-      return jsonRes({ ok: true, service: 'crimson-zero-knowledge-sync', format: 'CCVAULT1' });
+      return jsonRes({ ok: true, service: 'zapcine-zero-knowledge-sync', format: 'ZCVAULT1' });
     }
 
     // 1. Fetch client Argon2id salt (returns uniform 404 if unknown)

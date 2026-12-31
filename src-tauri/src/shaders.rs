@@ -15,7 +15,7 @@ pub struct ShaderPreset {
 fn shader_dir() -> PathBuf {
     let dir = dirs::data_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("crimson-cinema")
+        .join("zapcine")
         .join("shaders");
     let _ = std::fs::create_dir_all(&dir);
     dir
@@ -27,7 +27,7 @@ fn bundled_shader_dir() -> Option<PathBuf> {
     if p.exists() { Some(p) } else { None }
 }
 
-/// Loads shader from Crimson Cinema's own data folder or bundled `release/shaders/` folder (100% standalone).
+/// Loads shader from ZapCine's own data folder or bundled `release/shaders/` folder (100% standalone).
 fn ensure_local_copy(filename: &str) -> Option<PathBuf> {
     let dst = shader_dir().join(filename);
     if dst.exists() {

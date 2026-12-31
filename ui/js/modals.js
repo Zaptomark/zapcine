@@ -57,7 +57,7 @@ export async function openCrimsonAccountModal(callbacks) {
   let savedServerUrl = localStorage.getItem('cc_sync_server_url') || '';
 
   const modeLabel = (m) => m === 'github_gist' ? 'GitHub Özel Kasa (Gizli Gist)'
-    : m === 'server' ? 'Crimson Bulut Sunucusu (HTTPS)'
+    : m === 'server' ? 'ZapCine Bulut Sunucusu (HTTPS)'
     : 'Yerel Şifreli Kasa (Çevrimdışı)';
 
   const render = () => {
@@ -68,7 +68,7 @@ export async function openCrimsonAccountModal(callbacks) {
         <div class="modal-head">
           <div>
             <div style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px">
-              <span>Crimson Hesabı · @${escHtml(acc.username)}</span>
+              <span>ZapCine Hesabı · @${escHtml(acc.username)}</span>
               <span class="sbadge rd">E2EE Aktif</span>
             </div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px">
@@ -80,7 +80,7 @@ export async function openCrimsonAccountModal(callbacks) {
         <div class="modal-body" style="gap:12px">
           <div class="bento-tabs">
             <button class="bento-tab active" data-acc-tab="manage">Hesap & Bulut Kasa</button>
-            <button class="bento-tab" data-acc-tab="file">.ccvault Dosya Yedek</button>
+            <button class="bento-tab" data-acc-tab="file">.zcvault Dosya Yedek</button>
           </div>
 
           <div class="cc-row" style="border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.06)">
@@ -173,7 +173,7 @@ export async function openCrimsonAccountModal(callbacks) {
       card.querySelector('#acc-logout').onclick = async () => {
         await api.accountLogout();
         state.crimsonAccount = await api.accountStatus().catch(() => ({ signed_in: false }));
-        toast('Crimson Hesabı oturumu kapatıldı (yerel verilerin korundu)');
+        toast('ZapCine Hesabı oturumu kapatıldı (yerel verilerin korundu)');
         callbacks?.refreshActiveView?.();
         tab = 'login';
         render();
@@ -185,7 +185,7 @@ export async function openCrimsonAccountModal(callbacks) {
       const card = showModal(`
         <div class="modal-head">
           <div>
-            <div style="font-size:18px;font-weight:800">Taşınabilir Şifreli Kasa (.ccvault)</div>
+            <div style="font-size:18px;font-weight:800">Taşınabilir Şifreli Kasa (.zcvault)</div>
             <div style="font-size:12px;color:var(--text-muted)">Sunucusuz, çevrimdışı AES-256-GCM + Argon2id şifreli yedek oluştur veya yeni bilgisayara yükle.</div>
           </div>
           <button class="icon-btn" id="m-close">✕</button>
@@ -195,24 +195,24 @@ export async function openCrimsonAccountModal(callbacks) {
             ${acc.signed_in
               ? `<button class="bento-tab" data-acc-tab="manage">Hesap & Bulut Kasa</button>`
               : `<button class="bento-tab" data-acc-tab="register">Hesap Oluştur</button><button class="bento-tab" data-acc-tab="login">Giriş Yap</button>`}
-            <button class="bento-tab active" data-acc-tab="file">.ccvault Dosya Yedek</button>
+            <button class="bento-tab active" data-acc-tab="file">.zcvault Dosya Yedek</button>
           </div>
 
           <div class="cc-row" style="flex-direction:column;align-items:stretch;gap:10px">
-            <div class="cc-row-title">1. Şifreli .ccvault Dosyası Dışa Aktar</div>
+            <div class="cc-row-title">1. Şifreli .zcvault Dosyası Dışa Aktar</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
               <input class="text-input" id="vf-exp-user" value="${escHtml(acc.username || '')}" placeholder="Kullanıcı adı (ör: sinema)..." />
               <input class="text-input" id="vf-exp-pass" type="password" placeholder="Güçlü parola (min 10 krk)..." />
             </div>
-            <button class="btn btn-primary btn-sm" id="vf-exp-btn" style="align-self:flex-end">Şifrele & .ccvault İndir</button>
+            <button class="btn btn-primary btn-sm" id="vf-exp-btn" style="align-self:flex-end">Şifrele & .zcvault İndir</button>
           </div>
 
           <div class="cc-row" style="flex-direction:column;align-items:stretch;gap:10px">
-            <div class="cc-row-title">2. Şifreli .ccvault Dosyasından Geri Yükle</div>
+            <div class="cc-row-title">2. Şifreli .zcvault Dosyasından Geri Yükle</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <input class="text-input" id="vf-imp-pass" type="password" style="flex:1;min-width:200px" placeholder="Kasa parolanı gir..." />
-              <input type="file" id="vf-imp-file" accept=".ccvault,.json" style="display:none" />
-              <button class="btn btn-soft btn-sm" id="vf-imp-btn">.ccvault Seç & Geri Yükle</button>
+              <input type="file" id="vf-imp-file" accept=".zcvault,.ccvault,.json" style="display:none" />
+              <button class="btn btn-soft btn-sm" id="vf-imp-btn">.zcvault Seç & Geri Yükle</button>
             </div>
           </div>
         </div>
@@ -231,10 +231,10 @@ export async function openCrimsonAccountModal(callbacks) {
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `crimson-vault-${u || 'backup'}-${new Date().toISOString().slice(0, 10)}.ccvault`;
+          a.download = `zapcine-vault-${u || 'backup'}-${new Date().toISOString().slice(0, 10)}.zcvault`;
           a.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
-          toast('AES-256-GCM şifreli .ccvault yedeği indirildi');
+          toast('AES-256-GCM şifreli .zcvault yedeği indirildi');
         } catch (err) {
           toast('Şifreleme hatası: ' + err);
         }
@@ -272,7 +272,7 @@ export async function openCrimsonAccountModal(callbacks) {
     const card = showModal(`
       <div class="modal-head">
         <div>
-          <div style="font-size:18px;font-weight:800">${isReg ? 'Crimson Hesabı Oluştur' : 'Crimson Hesabına Giriş Yap'}</div>
+          <div style="font-size:18px;font-weight:800">${isReg ? 'ZapCine Hesabı Oluştur' : 'ZapCine Hesabına Giriş Yap'}</div>
           <div style="font-size:12px;color:var(--text-muted);margin-top:2px">
             Eklentilerin, ayarların, kitaplığın ve izleme geçmişin cihazında <b>Argon2id + AES-256-GCM</b> ile şifrelenir.
           </div>
@@ -283,7 +283,7 @@ export async function openCrimsonAccountModal(callbacks) {
         <div class="bento-tabs">
           <button type="button" class="bento-tab ${isReg ? 'active' : ''}" data-acc-tab="register">Hesap Oluştur</button>
           <button type="button" class="bento-tab ${!isReg ? 'active' : ''}" data-acc-tab="login">Giriş Yap</button>
-          <button type="button" class="bento-tab" data-acc-tab="file">.ccvault Dosya</button>
+          <button type="button" class="bento-tab" data-acc-tab="file">.zcvault Dosya</button>
         </div>
 
         <div style="display:flex;flex-direction:column;gap:6px">
@@ -336,7 +336,7 @@ export async function openCrimsonAccountModal(callbacks) {
         ${mode === 'server' ? `
           <div style="display:flex;flex-direction:column;gap:5px">
             <label style="font-size:12px;font-weight:700;color:var(--text-muted)">Zero-Knowledge Sync Sunucusu (HTTPS)</label>
-            <input class="text-input" id="acc-srv-url" required value="${escHtml(savedServerUrl)}" placeholder="https://crimson-sync.senin-alanin.workers.dev" />
+            <input class="text-input" id="acc-srv-url" required value="${escHtml(savedServerUrl)}" placeholder="https://zapcine-sync.senin-alanin.workers.dev" />
             <div style="font-size:11px;color:var(--text-dim)">Repondaki <code>sync-server/</code> Cloudflare Worker'ını 2 dakikada ücretsiz kurup adresini buraya girebilirsin.</div>
           </div>
         ` : ''}
@@ -372,7 +372,7 @@ export async function openCrimsonAccountModal(callbacks) {
       b.onclick = () => { mode = b.dataset.accMode; render(); };
     });
     card.querySelector('#acc-open-gh-tok')?.addEventListener('click', () => {
-      api.openExternalUrl('https://github.com/settings/tokens/new?scopes=gist&description=Crimson+Cinema+Encrypted+Vault').catch(() => {});
+      api.openExternalUrl('https://github.com/settings/tokens/new?scopes=gist&description=ZapCine+Encrypted+Vault').catch(() => {});
     });
 
     if (isReg) {
@@ -409,7 +409,7 @@ export async function openCrimsonAccountModal(callbacks) {
         if (isReg) {
           const st = await api.accountRegister(user, pass, mode, srv, ghTok, incSec);
           state.crimsonAccount = st;
-          toast(`Crimson Hesabı oluşturuldu (@${st.username}) — ayarların & eklentilerin şifrelenip kaydedildi`);
+          toast(`ZapCine Hesabı oluşturuldu (@${st.username}) — ayarların & eklentilerin şifrelenip kaydedildi`);
           callbacks?.refreshActiveView?.();
           tab = 'manage';
           render();
@@ -441,7 +441,7 @@ export function openLoginModal(onLoggedIn) {
     <div class="modal-head">
       <div>
         <div style="font-size:18px;font-weight:800">Stremio'dan İçe Aktar (Opsiyonel Köprü)</div>
-        <div style="font-size:12px;color:var(--text-muted)">Crimson Cinema hesap olmadan tamamen yerel çalışır. İstersen mevcut Stremio eklentilerini ve izleme geçmişini tek seferde yerel SQLite veritabanına aktarabilir, ardından bağlantıyı güvenle kesebilirsin.</div>
+        <div style="font-size:12px;color:var(--text-muted)">ZapCine hesap olmadan tamamen yerel çalışır. İstersen mevcut Stremio eklentilerini ve izleme geçmişini tek seferde yerel SQLite veritabanına aktarabilir, ardından bağlantıyı güvenle kesebilirsin.</div>
       </div>
       <button class="icon-btn" id="m-close">✕</button>
     </div>
@@ -796,7 +796,7 @@ export async function openControlCenter(callbacks, activeTab = 'modules') {
     `;
     body.querySelector('#cc-backup-dl').onclick = async () => {
       const data = await api.dbExportBackup();
-      downloadBlob(JSON.stringify(data, null, 2), `crimson-cinema-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+      downloadBlob(JSON.stringify(data, null, 2), `zapcine-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
       toast('JSON yedeği indirildi!');
     };
     body.querySelector('#cc-backup-ul').onclick = () => document.getElementById('backup-file-input')?.click();
@@ -1006,7 +1006,7 @@ function exportWatchedCardPng(entry) {
 
   ctx.fillStyle = '#d1d5db';
   ctx.font = '500 34px Segoe UI, sans-serif';
-  const noteLines = (entry.note || 'Crimson Cinema ile izlendi.').match(/.{1,42}/g) || [];
+  const noteLines = (entry.note || 'ZapCine ile izlendi.').match(/.{1,42}/g) || [];
   noteLines.slice(0, 6).forEach((ln, i) => ctx.fillText(ln, 84, 540 + i * 54));
 
   ctx.fillStyle = '#9ca3af';
@@ -1247,8 +1247,8 @@ export function openProfileSwitcherModal(callbacks) {
         <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--border);flex-wrap:wrap;gap:8px">
           <span style="font-size:12px;color:var(--text-muted)">
             ${state.crimsonAccount?.signed_in
-              ? `Crimson Hesabı: @${escHtml(state.crimsonAccount.username)} · E2EE #${state.crimsonAccount.rev || 1}`
-              : 'Crimson Hesabı: Bağlı değil (Yerel SQLite)'}
+              ? `ZapCine Hesabı: @${escHtml(state.crimsonAccount.username)} · E2EE #${state.crimsonAccount.rev || 1}`
+              : 'ZapCine Hesabı: Bağlı değil (Yerel SQLite)'}
           </span>
           <div style="display:flex;gap:8px">
             <button class="btn btn-primary btn-sm" id="prof-crimson-acc">${state.crimsonAccount?.signed_in ? 'Şifreli Kasa' : 'Hesap Aç / Giriş'}</button>

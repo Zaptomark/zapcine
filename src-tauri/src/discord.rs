@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Verified public Discord Application ID for media watching RPC (user can optionally override in Settings).
 pub const DEFAULT_DISCORD_CLIENT_ID: &str = "1511758462089035988";
-/// Permanent Cloudflare CDN HTTPS URL of the bespoke Crimson Cinema emblem (verified HTTP 200 on media.discordapp.net).
-const CRIMSON_LOGO_URL: &str = "https://iili.io/3BPgUVh7.png";
+/// Permanent HTTPS URL of the bespoke ZapCine emblem hosted directly on GitHub raw CDN.
+const ZAPCINE_LOGO_URL: &str = "https://raw.githubusercontent.com/Zaptomark/zapcine/main/ui/assets/zapcine-logo.png";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DiscordStatus {
@@ -240,28 +240,28 @@ fn push_activity(pipe: &mut std::fs::File, act: &ActivityPayload) -> Result<(), 
         .as_deref()
         .map(|s| s.trim())
         .filter(|s| s.len() >= 2)
-        .unwrap_or("Crimson Cinema · Native 4K");
+        .unwrap_or("ZapCine · Native 4K");
 
     let mut assets = json!({
-        "large_image": CRIMSON_LOGO_URL,
+        "large_image": ZAPCINE_LOGO_URL,
         "large_text": clamp_rpc_str(hover_text, 120)
     });
     if let Some(ref url) = act.poster_url {
         let clean = url.trim();
         if clean.starts_with("https://") && clean.len() < 250 {
             assets["large_image"] = json!(clean);
-            assets["small_image"] = json!(CRIMSON_LOGO_URL);
+            assets["small_image"] = json!(ZAPCINE_LOGO_URL);
             assets["small_text"] = json!(if act.is_watching && act.paused {
-                "Duraklatıldı · Crimson Cinema"
+                "Duraklatıldı · ZapCine"
             } else {
-                "Crimson Cinema · Rust 4K"
+                "ZapCine · Rust 4K"
             });
         }
     }
 
-    // name: "Crimson Cinema" + type: 3 = Watching ("Crimson Cinema izliyor") + status_display_type: 2!
+    // name: "ZapCine" + type: 3 = Watching ("ZapCine izliyor") + status_display_type: 2!
     let mut activity = json!({
-        "name": "Crimson Cinema",
+        "name": "ZapCine",
         "type": 3,
         "status_display_type": 2,
         "details": details,
@@ -319,7 +319,7 @@ fn send_clear(pipe: &mut std::fs::File) {
 fn clamp_rpc_str(s: &str, max_chars: usize) -> String {
     let t = s.trim();
     if t.chars().count() < 2 {
-        return "Crimson Cinema".to_string();
+        return "ZapCine".to_string();
     }
     t.chars().take(max_chars).collect()
 }

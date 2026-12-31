@@ -105,6 +105,7 @@ impl MpvEngine {
             }
         }
         if let Some(roaming) = dirs::data_dir() {
+            candidates.push(roaming.join("zapcine").join("libmpv-2.dll"));
             candidates.push(roaming.join("crimson-cinema").join("libmpv-2.dll"));
         }
         if let Ok(cwd) = std::env::current_dir() {
@@ -180,7 +181,7 @@ impl MpvEngine {
                 }
             } else {
                 set_opt("osc", "yes");
-                set_opt("title", "Crimson Cinema — 4K HDR Player");
+                set_opt("title", "ZapCine — 4K HDR Player");
                 set_opt("force-window", "yes");
             }
 
@@ -445,14 +446,14 @@ impl MpvEngine {
         Ok(profile.to_string())
     }
 
-    /// A4: Native 4K PNG frame capture straight from libmpv GPU pipeline to Pictures/Crimson Cinema/
+    /// A4: Native 4K PNG frame capture straight from libmpv GPU pipeline to Pictures/ZapCine/
     pub fn take_screenshot(&self, title_hint: &str, include_subs: bool) -> Result<String, String> {
         let guard = self.inner.lock().map_err(|_| "MPV lock error".to_string())?;
         let h = guard.as_ref().ok_or("MPV aktif değil")?;
         let dir = dirs::picture_dir()
             .or_else(dirs::home_dir)
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("Crimson Cinema");
+            .join("ZapCine");
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
         let clean_title: String = title_hint

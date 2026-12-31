@@ -1,4 +1,4 @@
-// Thin, typed Tauri v2 IPC + Event wrapper for Crimson Cinema Rust Turbo Backend
+// Thin, typed Tauri v2 IPC + Event wrapper for ZapCine Rust Turbo Backend
 const invoke = (cmd, args = {}) => {
   if (!window.__TAURI__?.core?.invoke) {
     return Promise.reject(new Error('Tauri IPC runtime hazır değil'));

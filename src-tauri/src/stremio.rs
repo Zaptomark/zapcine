@@ -414,7 +414,7 @@ pub fn build_client() -> Client {
         .tcp_nodelay(true)
         .pool_max_idle_per_host(16)
         .pool_idle_timeout(Duration::from_secs(90))
-        .user_agent("CrimsonCinema/1.1 (Rust)")
+        .user_agent("ZapCine/4.0 (Rust)")
         .build()
         .expect("Failed building HTTP client")
 }

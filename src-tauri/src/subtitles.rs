@@ -657,7 +657,7 @@ pub async fn search_all_subtitles(
             if let Ok(r) = cli
                 .get(&url)
                 .header("Api-Key", &key)
-                .header("User-Agent", "CrimsonCinema v4.0")
+                .header("User-Agent", "ZapCine v4.0")
                 .timeout(Duration::from_millis(4500))
                 .send()
                 .await
@@ -1311,7 +1311,7 @@ pub fn format_srt_timestamp(sec: f64) -> String {
     format!("{h:02}:{m:02}:{s:02},{ms:03}")
 }
 
-/// Exports active (synced / translated) cues as a clean UTF-8 .srt file into Downloads/ or Videos/Crimson Cinema/Subtitles/.
+/// Exports active (synced / translated) cues as a clean UTF-8 .srt file into Downloads/ or Videos/ZapCine/Subtitles/.
 pub fn export_cues_to_srt_file(
     cues: &[SubCue],
     offset: f64,
@@ -1325,7 +1325,7 @@ pub fn export_cues_to_srt_file(
         .or_else(dirs::video_dir)
         .or_else(dirs::home_dir)
         .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("Crimson Cinema Subtitles");
+        .join("ZapCine Subtitles");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
     let clean_title: String = title_hint

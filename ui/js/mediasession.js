@@ -48,9 +48,9 @@ export function activateMediaSession({ title, artist, poster, handlers }) {
         ]
       : [];
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: title || 'Crimson Cinema',
-      artist: artist || 'Crimson Cinema',
-      album: 'Crimson Cinema',
+      title: title || 'ZapCine',
+      artist: artist || 'ZapCine',
+      album: 'ZapCine',
       artwork,
     });
     navigator.mediaSession.playbackState = 'playing';
