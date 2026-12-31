@@ -1,26 +1,69 @@
-<img src="ui/assets/zapcine-logo.png" width="84" align="right" alt="ZapCine">
+<div align="center">
+
+<img src="ui/assets/zapcine-logo.png" width="112" alt="ZapCine Logo">
 
 # ZapCine
 
+**Windows için %100 Saf Rust + Tauri v2 + Gömülü `libmpv` 4K HDR Masaüstü Medya Merkezi**
+
 **Türkçe** · [English](README.en.md)
 
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-1f6feb?style=for-the-badge)](#kurulum-ve-derleme-windows)
-[![Engine](https://img.shields.io/badge/Engine-Rust%20%2B%20Tauri%20v2-dc1a28?style=for-the-badge)](#mimari-bakış)
-[![Player](https://img.shields.io/badge/Player-Native%20libmpv%204K%20HDR-10b981?style=for-the-badge)](#öne-çıkan-özellikler)
-[![P2P](https://img.shields.io/badge/P2P-100%25%20Pure%20Rust%20(librqbit)-f59e0b?style=for-the-badge)](#mimari-bakış)
 <br>
-[![Security](https://img.shields.io/badge/Security-Argon2id%20%2B%20AES--256--GCM%20%2B%20DPAPI-8b5cf6?style=for-the-badge)](SECURITY.md)
-[![Addons](https://img.shields.io/badge/Protocol-Open%20Media%20Addons-06b6d4?style=for-the-badge)](docs/ADDON_PROTOCOL.md)
-[![Sync](https://img.shields.io/badge/Cloud%20Sync-Zero--Knowledge%20E2EE-14b8a6?style=for-the-badge)](sync-server/README.md)
-[![License](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
 
-**ZapCine**, Windows için tamamen **saf Rust + Tauri v2 + gömülü `libmpv`** ile geliştirilmiş, **hesap zorunluluğu olmayan (Local-First)**, modern bir **4K HDR masaüstü medya merkezidir**.
+[![Windows Kurulum İndir](https://img.shields.io/badge/⬇_İNDİR_(Windows_Setup)-ZapCine--Setup.exe-dc1a28?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Setup.exe)
+[![Taşınabilir Sürüm](https://img.shields.io/badge/📦_Taşınabilir_(Portable_ZIP)-v4.0.0-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
+[![Tüm Sürümler](https://img.shields.io/badge/🏷️_Releases-Tüm_Sürümler-10b981?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases)
 
-Gömülü donanım hızlandırmalı 4K HDR / Dolby Vision video oynatıcısını, **Node.js gerektirmeyen %100 saf Rust P2P (`librqbit`) akış motorunu**, bağımsız katalog/metadata altyapısını, ses dalgasından otomatik senkron yapan **Altyazı Stüdyosu v4**'ü, gerçek zamanlı GPU GLSL yükseltmesini (**Anime4K / FSRCNNX / AMD CAS**), EPG destekli şifresiz ulusal Canlı TV'yi ve **Zero-Knowledge uçtan uca şifreli bulut kasasını** tek bir hafif uygulamada birleştirir.
+<br>
+
+![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-18181b?style=flat-square&logo=windows&logoColor=white)
+![Rust](https://img.shields.io/badge/Engine-100%25%20Pure%20Rust%20%2B%20Tauri%20v2-18181b?style=flat-square&logo=rust&logoColor=e50914)
+![Player](https://img.shields.io/badge/Video-libmpv%204K%20HDR%20%2F%20Dolby%20Vision-18181b?style=flat-square)
+[![Security](https://img.shields.io/badge/Security-Argon2id%20%2B%20AES--256--GCM%20%2B%20DPAPI-18181b?style=flat-square)](SECURITY.md)
+[![License](https://img.shields.io/badge/License-MIT-18181b?style=flat-square)](LICENSE)
+
+</div>
 
 ---
 
-## Mimari Bakış
+**ZapCine**, hiçbir zorunlu hesap, Node.js veya harici yardımcı program gerektirmeden çalışan, tamamen **yerel öncelikli (Local-First)** bir 4K HDR sinema ve medya merkezidir.
+
+Gömülü donanım hızlandırmalı `libmpv` oynatıcısını, **%100 saf Rust P2P (`librqbit`) akış motorunu**, ses dalgasından otomatik hizalama yapan **Altyazı Stüdyosu v4**'ü, gerçek zamanlı GPU GLSL upscaling'i (**Anime4K / FSRCNNX / AMD CAS**), EPG destekli şifresiz ulusal Canlı TV'yi ve **Zero-Knowledge uçtan uca şifreli bulut kasasını** tek bir hızlı uygulamada birleştirir.
+
+---
+
+## 30 Saniyede Kurulum (Son Kullanıcılar İçin)
+
+Kod derlemeye veya ekstra araç yüklemeye **gerek yoktur**. `libmpv`, `FFmpeg` ve GPU GLSL shader paketlerinin tamamı kurulum paketine dahildir:
+
+1. **[Releases](https://github.com/Zaptomark/zapcine/releases/latest)** sayfasından **[`ZapCine-Setup.exe`](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Setup.exe)** dosyasını indir *(veya kurulumsuz kullanım için `ZapCine-Windows-x64-Portable.zip` dosyasını çıkarıp `ZapCine.exe`'yi aç)*.
+2. `ZapCine-Setup.exe` dosyasına çift tıklayıp kurulum sihirbazından **Kurulumu Başlat**'a bas.
+3. Uygulama açıldığında doğrudan:
+   - Bilgisayarındaki `.mkv` / `.mp4` dosyalarını pencereye sürükleyip 4K HDR oynatabilir,
+   - **Canlı TV** sekmesinden 49 resmi şifresiz ulusal kanalı EPG & GPU Upscaling ile izleyebilir,
+   - **Eklentiler** sekmesinden standart `manifest.json` adresleriyle kendi açık medya/altyazı eklentilerini ekleyebilir,
+   - İstersen **Ayarlar → ZapCine Hesabı** üzerinden tüm eklenti, kitaplık ve ayarlarını uçtan uca şifreli olarak yedekleyebilirsin.
+
+> **Windows SmartScreen Notu:** ZapCine bağımsız, açık kaynaklı ve ücretli kod imzalama sertifikası içermeyen bir uygulamadır. Windows ilk çalıştırmada *"Windows bilgisayarınızı korudu"* uyarısı gösterirse **Ek bilgi → Yine de çalıştır** diyerek devam edebilir, dilersen Releases sayfasındaki `SHA256SUMS.txt` dosyasıyla indirmenin doğruluğunu kontrol edebilirsin.
+
+---
+
+## Neler Sunar?
+
+| Özellik | Detay |
+| :--- | :--- |
+| **Gömülü 4K HDR `libmpv` Oynatıcı** | Donanım hızlandırmalı (`d3d11va`) 4K HDR10 / Dolby Vision oynatma, doğrudan Win32 child HWND gömülü tasarım, titreşimsiz atomik tam ekran (`F` / `F11`), çift monitör hedefleme, opsiyonel ayrı MPV penceresi ve sürükle-bırak `.mkv`/`.mp4` desteği. |
+| **Gerçek Zamanlı GPU GLSL Upscaling** | Hem film/dizide hem Canlı TV'de anlık geçişli **Anime4K** (`Mode A/B/C`, `HQ`), **FSRCNNX x2**, **AMD FidelityFX CAS**, **Deband**, **Deinterlace**, canlı renk profilleri ve çizgi film kanallarında otomatik Anime4K (`Ctrl+Shift+U`, istatistikler için `I`). |
+| **%100 Saf Rust P2P Motoru (`librqbit`)** | Node.js veya harici servis olmadan uygulama içine gömülü ardışık BitTorrent → HTTP `206 Partial Content` Range akış sunucusu (`127.0.0.1:11470`). Doğrudan HTTP bağlantıları ise anında açılır. |
+| **Bağımsız Katalog & Açık Eklentiler** | IMDb GraphQL + TVMaze yayın takvimi + opsiyonel TMDB API anahtarıyla tamamen bağımsız çalışır. Standart HTTP+JSON `manifest.json` protokolüne uyan tüm açık eklentileri ([docs/ADDON_PROTOCOL.md](docs/ADDON_PROTOCOL.md)) yerel olarak kurar ve Rust hız testi uygular. |
+| **Altyazı Stüdyosu v4 (Saf Rust)** | FFmpeg ses dalgasından **otomatik konuşma (VAD) senkronu**, parça parça (piecewise) reklam/sahne kayması onarımı, 2 noktalı FPS yakalama (`25 ↔ 23.976`), 4K Remux/WEB-DL eşleştirme, cümle birleştirmeli ücretsiz `EN → TR` çeviri, çift dil modu ve opsiyonel Gemini/DeepL/SubDL anahtarı. |
+| **ZapCine Hesabı & Zero-Knowledge Şifreli Kasa** | Hesapsız %100 yerel çalışır; istersen **Argon2id (64 MiB) → HKDF-SHA256 → AES-256-GCM + Windows DPAPI** korumalı hesabını açıp eklentilerini, ayarlarını, kitaplığını ve favorilerini **ücretsiz gizli GitHub Gist**, kendi **Cloudflare Workers** sunucun ([sync-server/](sync-server/README.md)) veya çevrimdışı `.zcvault` dosyasıyla şifreli eşitleyebilirsin. |
+| **Canlı TV (49 Resmi Şifresiz Kanal) & M3U** | TRT 2K QHD akışları dahil 49 resmi şifresiz ulusal kanal, canlı EPG yayın akışı + program afişleri, favori sabitleme, özel sıralama, otomatik Türkçe ses kilidi, Mini PiP (`Alt+P`) ve kendi `.m3u`/`.m3u8` listelerini içe aktarma. |
+| **Yerel Disk, Trakt, Discord & QR Kumanda** | Harici/yerel disk 4K MKV tarayıcı, **Trakt.tv** iki yönlü otomatik scrobble, afiş ve canlı ilerleme çubuklu **Discord Rich Presence**, telefon için **Wi-Fi QR Kumanda**, **Watch Party** ve opsiyonel tek seferlik Stremio içe aktarma köprüsü. |
+
+---
+
+## Mimari & Güvenlik
 
 ```mermaid
 flowchart LR
@@ -31,63 +74,9 @@ flowchart LR
     IPC --> DB["Yerel SQLite + Windows DPAPI<br/>Argon2id + AES-256-GCM E2EE Kasa"]
 ```
 
----
-
-## Öne Çıkan Özellikler
-
-| Kategori | Neler Sunar? |
-| :--- | :--- |
-| **Gömülü 4K HDR `libmpv` Oynatıcı** | Donanım hızlandırmalı (`d3d11va`) 4K HDR10 / Dolby Vision oynatma, pencere içine gömülü doğrudan Win32 child HWND, atomik titreşimsiz tam ekran (`F` / `F11`), çift monitör hedefleme, opsiyonel ayrı MPV penceresi ve sürükle-bırak `.mkv`/`.mp4` oynatma. |
-| **Gerçek Zamanlı GPU GLSL Upscaling** | Hem film/dizide hem Canlı TV'de anlık geçişli **Anime4K** (`Mode A/B/C`, `HQ`), **FSRCNNX x2**, **AMD FidelityFX CAS**, **Deband**, **Deinterlace**, canlı renk profilleri ve çocuk/çizgi film kanalları için otomatik Anime4K (`Ctrl+Shift+U`, istatistikler için `I`). |
-| **%100 Saf Rust P2P Motoru (`librqbit`)** | Node.js veya harici yardımcı süreç olmadan uygulama içine gömülü ardışık BitTorrent → HTTP `206 Partial Content` akış sunucusu (`127.0.0.1:11470`). Doğrudan HTTP bağlantıları ise sunucusuz anında başlar. |
-| **Bağımsız Katalog & Açık Eklenti Protokolü** | IMDb GraphQL + TVMaze yayın takvimi + opsiyonel TMDB API anahtarıyla bağımsız çalışır. Standart HTTP+JSON `manifest.json` adresleriyle çalışan tüm açık medya eklentilerini ([docs/ADDON_PROTOCOL.md](docs/ADDON_PROTOCOL.md)) yerel olarak kurar ve Rust hız testi uygular. |
-| **Altyazı Stüdyosu v4 (Saf Rust)** | FFmpeg ses dalgasından **otomatik konuşma (VAD) hizalama**, parça parça (piecewise) reklam/sahne kayması düzeltme, 2 noktalı FPS kayması yakalama (`25 ↔ 23.976`), 4K Remux/WEB-DL sürüm skorlama, cümle birleştirmeli ücretsiz `EN → TR` çeviri, çift dil modu ve opsiyonel Gemini/DeepL/SubDL anahtarı desteği. |
-| **ZapCine Hesabı & Zero-Knowledge Şifreli Kasa** | Hesapsız %100 yerel çalışır; istersen **Argon2id (64 MiB) → HKDF-SHA256 → AES-256-GCM + Windows DPAPI** korumalı hesabını açıp eklentilerini, ayarlarını, kitaplığını ve favorilerini **ücretsiz gizli GitHub Gist**, kendi **Cloudflare Workers** sunucun ([sync-server/](sync-server/README.md)) veya çevrimdışı `.zcvault` dosyasıyla şifreli eşitleyebilirsin. |
-| **Canlı TV (Şifresiz Ulusal) & Özel M3U** | 49 resmi şifresiz ulusal kanal (TRT 2K QHD dahil), canlı EPG yayın akışı ve program afişleri, favori sabitleme, özel sıralama, Türkçe ses kanalı kilidi, Mini PiP (`Alt+P`) ve kendi `.m3u`/`.m3u8` listelerini içe aktarma. |
-| **Yerel Disk, Trakt, Discord & Uzaktan Kumanda** | Harici/yerel disk 4K MKV tarayıcı, **Trakt.tv** iki yönlü otomatik scrobble, program/afiş/ilerleme çubuklu **Discord Rich Presence**, telefon için **Wi-Fi QR Kumanda**, **Watch Party** ve opsiyonel tek seferlik Stremio içe aktarma köprüsü. |
-
----
-
-## Güvenlik & Gizlilik Özeti
-
-Detaylı tehdit modeli ve kriptografik şartname için: [SECURITY.md](SECURITY.md)
-
-- **Zero-Knowledge Uçtan Uca Şifreleme:** Parolan ve kasa anahtarın (`vault_key`) cihazından asla çıkmaz. Buluta yalnızca AES-256-GCM ile şifrelenmiş kişisel yapılandırma ve yer imi zarfı gönderilir.
-- **Windows DPAPI Oturum Koruması:** Yerel oturum anahtarları SQLite içine düz metin yazılmaz; Windows kullanıcı/makine anahtarıyla (`CryptProtectData`) şifrelenir.
-- **Dar Kapsamlı İzin Listesi (Allowlist):** Önbellekler, yerel dosya yolları, 3. parti oturum belirteçleri ve medya dosyaları asla buluta gönderilmez.
-
----
-
-## Kurulum ve Derleme (Windows)
-
-### Gereksinimler
-- [Rust (stable)](https://rustup.rs/) + MSVC Build Tools (`x86_64-pc-windows-msvc`)
-- [7-Zip](https://www.7-zip.org/) (`scripts/fetch-runtime.ps1` içinde resmi `libmpv-2.dll` arşivini açmak için)
-- Microsoft Edge WebView2 Runtime (Windows 10/11'de yerleşik gelir)
-
-### 1. Harici Çalışma Zamanı Bileşenlerini İndir
-Depoyu hafif ve lisans açısından temiz tutmak için büyük üçüncü parti ikili dosyalar (`libmpv-2.dll`, `ffmpeg.exe`, `ffprobe.exe`, GLSL shader paketleri) Git'e eklenmez. Resmi kaynaklardan tek komutla indirmek için:
-
-```powershell
-./scripts/fetch-runtime.ps1
-```
-
-### 2. Birim Testlerini Çalıştır
-
-```powershell
-cd src-tauri
-cargo test --lib
-```
-
-### 3. Release Derlemesi Oluştur
-
-```powershell
-cd src-tauri
-cargo build --release
-Copy-Item target/release/zapcine.exe ../release/ZapCine.exe
-```
-
-`release/ZapCine.exe` dosyasını taşınabilir olarak doğrudan çalıştırabilir veya `.github/workflows/release.yml` içindeki adımlarla tek dosyalık Windows kurulum sihirbazı (`ZapCine-Setup.exe`) oluşturabilirsin.
+- **Zero-Knowledge E2EE ([SECURITY.md](SECURITY.md)):** Ana parolan ve kasa anahtarın (`vault_key`) cihazından asla çıkmaz. Buluta yalnızca AES-256-GCM ile şifrelenmiş kişisel yapılandırma ve yer imi zarfı gider.
+- **Windows DPAPI Yerel Kilit:** Oturum belirteçleri SQLite içinde düz metin tutulmaz; Windows kullanıcı/makine anahtarıyla (`CryptProtectData`) şifrelenir.
+- **Kapsam Sınırı:** Önbellekler, yerel klasör yolları, 3. parti oturum anahtarları ve medya dosyaları asla buluta gönderilmez.
 
 ---
 
@@ -108,6 +97,34 @@ Copy-Item target/release/zapcine.exe ../release/ZapCine.exe
 | `Shift+Z` / `Shift+G` | Sinema Zoom / Gece & Diyalog Modu |
 | `F12` | 4K Ekran Görüntüsü Kaydet |
 | `Ctrl+K` | Genel Komut Paleti |
+
+---
+
+<details>
+<summary><b>Geliştiriciler İçin: Kaynak Koddan Derleme (Windows)</b></summary>
+
+### Gereksinimler
+- [Rust (stable)](https://rustup.rs/) + MSVC Build Tools (`x86_64-pc-windows-msvc`)
+- [7-Zip](https://www.7-zip.org/) (`scripts/fetch-runtime.ps1` içinde resmi `libmpv-2.dll` arşivini açmak için)
+- Microsoft Edge WebView2 Runtime (Windows 10/11'de yerleşik)
+
+### 1. Harici Çalışma Zamanı Bileşenlerini İndir
+Büyük üçüncü parti ikili dosyalar (`libmpv-2.dll`, `ffmpeg.exe`, `ffprobe.exe`, GLSL shader paketleri) Git deposunda tutulmaz; resmi kaynaklardan tek komutla indirilir:
+
+```powershell
+./scripts/fetch-runtime.ps1
+```
+
+### 2. Birim Testlerini Çalıştır & Derle
+
+```powershell
+cd src-tauri
+cargo test --lib
+cargo build --release
+Copy-Item target/release/zapcine.exe ../release/ZapCine.exe
+```
+
+</details>
 
 ---
 

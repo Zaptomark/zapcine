@@ -1,35 +1,50 @@
-<img src="ui/assets/zapcine-logo.png" width="84" align="right" alt="ZapCine">
+<div align="center">
+
+<img src="ui/assets/zapcine-logo.png" width="112" alt="ZapCine Logo">
 
 # ZapCine
 
+**100% Pure-Rust + Tauri v2 + Native `libmpv` 4K HDR Desktop Media Center for Windows**
+
 [Türkçe](README.md) · **English**
 
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-1f6feb?style=for-the-badge)](#building-from-source-windows)
-[![Engine](https://img.shields.io/badge/Engine-Rust%20%2B%20Tauri%20v2-dc1a28?style=for-the-badge)](#architecture)
-[![Player](https://img.shields.io/badge/Player-Native%20libmpv%204K%20HDR-10b981?style=for-the-badge)](#key-features)
-[![P2P](https://img.shields.io/badge/P2P-100%25%20Pure%20Rust%20(librqbit)-f59e0b?style=for-the-badge)](#architecture)
 <br>
-[![Security](https://img.shields.io/badge/Security-Argon2id%20%2B%20AES--256--GCM%20%2B%20DPAPI-8b5cf6?style=for-the-badge)](SECURITY.md)
-[![Addons](https://img.shields.io/badge/Protocol-Open%20Media%20Addons-06b6d4?style=for-the-badge)](docs/ADDON_PROTOCOL.md)
-[![Sync](https://img.shields.io/badge/Cloud%20Sync-Zero--Knowledge%20E2EE-14b8a6?style=for-the-badge)](sync-server/README.md)
-[![License](https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge)](LICENSE)
 
-**ZapCine** is a standalone, **local-first**, **100% pure-Rust + Tauri v2 + native `libmpv`** 4K HDR desktop media center for Windows.
+[![Download Windows Setup](https://img.shields.io/badge/⬇_DOWNLOAD_(Windows_Setup)-ZapCine--Setup.exe-dc1a28?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Setup.exe)
+[![Portable ZIP](https://img.shields.io/badge/📦_Portable_ZIP-v4.0.0-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
+[![All Releases](https://img.shields.io/badge/🏷️_Releases-All_Versions-10b981?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases)
 
-It combines an embedded hardware-accelerated 4K HDR / Dolby Vision video engine, a **pure-Rust P2P BitTorrent-to-HTTP streaming engine (`librqbit`, zero Node.js)**, an independent catalog and metadata engine, an audio-synced **Subtitle Studio v4**, real-time GPU GLSL upscaling (**Anime4K / FSRCNNX / AMD CAS**), free-to-air Live TV with EPG & artwork, and **Zero-Knowledge end-to-end encrypted vault sync** — all with zero mandatory accounts.
+<br>
+
+![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-18181b?style=flat-square&logo=windows&logoColor=white)
+![Rust](https://img.shields.io/badge/Engine-100%25%20Pure%20Rust%20%2B%20Tauri%20v2-18181b?style=flat-square&logo=rust&logoColor=e50914)
+![Player](https://img.shields.io/badge/Video-libmpv%204K%20HDR%20%2F%20Dolby%20Vision-18181b?style=flat-square)
+[![Security](https://img.shields.io/badge/Security-Argon2id%20%2B%20AES--256--GCM%20%2B%20DPAPI-18181b?style=flat-square)](SECURITY.md)
+[![License](https://img.shields.io/badge/License-MIT-18181b?style=flat-square)](LICENSE)
+
+</div>
 
 ---
 
-## Architecture
+**ZapCine** is a standalone, **local-first** 4K HDR desktop media center for Windows requiring **no mandatory account**, **no Node.js**, and **no external daemon**.
 
-```mermaid
-flowchart LR
-    UI["Vanilla ES Modules UI<br/>(Zero Bundler · Instant Boot)"] <--> IPC["Tauri v2 IPC + Native Win32<br/>(Embedded HWND · Borderless Fullscreen)"]
-    IPC --> MPV["libmpv (d3d11va / gpu-next)<br/>4K HDR · Dolby Vision · GLSL Shaders"]
-    IPC --> P2P["Pure-Rust P2P (librqbit v9)<br/>HTTP 206 Range Streamer · Zero Node.js"]
-    IPC --> CAT["Independent Catalog & Subtitle Studio<br/>IMDb GraphQL · TVMaze · FFmpeg VAD"]
-    IPC --> DB["Local SQLite + Windows DPAPI<br/>Argon2id + AES-256-GCM E2EE Vault"]
-```
+It brings together an embedded hardware-accelerated `libmpv` video engine, a **100% pure-Rust P2P (`librqbit`) BitTorrent-to-HTTP streamer**, an independent catalog and metadata engine, an audio-synced **Subtitle Studio v4**, real-time GPU GLSL upscaling (**Anime4K / FSRCNNX / AMD CAS**), free-to-air Live TV with EPG & artwork, and **Zero-Knowledge end-to-end encrypted vault sync**.
+
+---
+
+## Install in 30 Seconds (For Users)
+
+No compiler or extra runtime is required — `libmpv`, `FFmpeg`, and GPU GLSL shaders are bundled in the official release packages:
+
+1. Download **[`ZapCine-Setup.exe`](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Setup.exe)** from **[Releases](https://github.com/Zaptomark/zapcine/releases/latest)** *(or extract `ZapCine-Windows-x64-Portable.zip` and run `ZapCine.exe` directly)*.
+2. Double-click `ZapCine-Setup.exe` and complete the setup wizard.
+3. Launch **ZapCine** and start immediately:
+   - Drag and drop local 4K HDR `.mkv` / `.mp4` files or scan local/external media folders,
+   - Watch 49 official free-to-air Live TV channels with EPG schedules, program artwork & GPU upscaling,
+   - Connect any standard HTTP+JSON `manifest.json` open media or subtitle addon locally,
+   - Optionally enable **Zero-Knowledge E2EE Vault Sync** in Settings to back up your addons, library, and preferences across PCs.
+
+> **Windows SmartScreen Notice:** Because ZapCine is an independent open-source release without a paid EV code-signing certificate, Windows may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**, and feel free to verify the download against `SHA256SUMS.txt` on the Release page.
 
 ---
 
@@ -37,7 +52,7 @@ flowchart LR
 
 | Area | Highlights |
 | :--- | :--- |
-| **Native Embedded `libmpv` 4K HDR** | Hardware-decoded (`d3d11va`) 4K HDR10 / Dolby Vision playback inside a direct Win32 child HWND, atomic flicker-free borderless fullscreen (`F` / `F11`), dual-monitor display targeting, optional separate MPV window mode, and drag-and-drop `.mkv`/`.mp4` playback. |
+| **Native Embedded `libmpv` 4K HDR** | Hardware-decoded (`d3d11va`) 4K HDR10 / Dolby Vision playback inside a direct Win32 child HWND, atomic flicker-free borderless fullscreen (`F` / `F11`), dual-monitor targeting, optional separate MPV window mode, and drag-and-drop `.mkv`/`.mp4` playback. |
 | **Real-Time GPU GLSL Upscaling** | Live toggleable **Anime4K** (`Mode A/B/C`, `HQ`), **FSRCNNX x2**, **AMD FidelityFX CAS**, **Deband**, **Deinterlace**, color presets, and auto Anime4K on kids/cartoon channels for both VOD and Live TV (`Ctrl+Shift+U`, `I` for Stats for Nerds). |
 | **100% Pure-Rust P2P Engine (`librqbit`)** | Embedded sequential BitTorrent-to-HTTP `206 Partial Content` Range server (`127.0.0.1:11470`) compiled straight into the Rust binary — no Node.js sidecar, no external daemon. Direct HTTP streams play immediately. |
 | **Independent Catalog & Open Addons** | Built-in IMDb GraphQL + TVMaze schedules + optional TMDB API key. Install any standard HTTP+JSON `manifest.json` addon locally ([docs/ADDON_PROTOCOL.md](docs/ADDON_PROTOCOL.md)) with parallel Rust latency benchmarking. |
@@ -48,46 +63,20 @@ flowchart LR
 
 ---
 
-## Security & Privacy Summary
+## Architecture & Security
 
-Full cryptographic specification and disclosure policy: [SECURITY.md](SECURITY.md)
+```mermaid
+flowchart LR
+    UI["Vanilla ES Modules UI<br/>(Zero Bundler · Instant Boot)"] <--> IPC["Tauri v2 IPC + Native Win32<br/>(Embedded HWND · Borderless Fullscreen)"]
+    IPC --> MPV["libmpv (d3d11va / gpu-next)<br/>4K HDR · Dolby Vision · GLSL Shaders"]
+    IPC --> P2P["Pure-Rust P2P (librqbit v9)<br/>HTTP 206 Range Streamer · Zero Node.js"]
+    IPC --> CAT["Independent Catalog & Subtitle Studio<br/>IMDb GraphQL · TVMaze · FFmpeg VAD"]
+    IPC --> DB["Local SQLite + Windows DPAPI<br/>Argon2id + AES-256-GCM E2EE Vault"]
+```
 
-- **Zero-Knowledge E2EE:** Your master password and `vault_key` never leave your device. Remote storage only receives an opaque AES-256-GCM envelope bound with AAD (`ZCVAULT1|username|rev`).
+- **Zero-Knowledge E2EE ([SECURITY.md](SECURITY.md)):** Your master password and `vault_key` never leave your device. Remote storage only receives an opaque AES-256-GCM envelope bound with AAD (`ZCVAULT1|username|rev`).
 - **Windows DPAPI Local Lock:** Local session keys are never stored in plaintext inside SQLite; they are sealed to the current Windows user & machine via `CryptProtectData`.
 - **Strict Sync Allowlist:** Caches, local filesystem paths, third-party auth sessions, and media files are never uploaded.
-
----
-
-## Building from Source (Windows)
-
-### Prerequisites
-- [Rust (stable)](https://rustup.rs/) with MSVC Build Tools (`x86_64-pc-windows-msvc`)
-- [7-Zip](https://www.7-zip.org/) (used by `scripts/fetch-runtime.ps1` to extract official `libmpv-2.dll`)
-- Microsoft Edge WebView2 Runtime (preinstalled on Windows 10/11)
-
-### 1. Fetch External Runtime Binaries & Shaders
-Third-party binaries (`libmpv-2.dll`, `ffmpeg.exe`, `ffprobe.exe`, GLSL shaders) are excluded from Git. Fetch them from official upstream releases:
-
-```powershell
-./scripts/fetch-runtime.ps1
-```
-
-### 2. Run Unit Tests
-
-```powershell
-cd src-tauri
-cargo test --lib
-```
-
-### 3. Build Release Executable
-
-```powershell
-cd src-tauri
-cargo build --release
-Copy-Item target/release/zapcine.exe ../release/ZapCine.exe
-```
-
-Run `release/ZapCine.exe` directly as a portable app, or compile `installer/SetupWizard.cs` for a single-file Windows installer (see `.github/workflows/release.yml`).
 
 ---
 
@@ -108,6 +97,34 @@ Run `release/ZapCine.exe` directly as a portable app, or compile `installer/Setu
 | `Shift+Z` / `Shift+G` | Cinema Aspect Zoom / Night & Dialogue Boost |
 | `F12` | Capture 4K Screenshot |
 | `Ctrl+K` | Global Command Palette |
+
+---
+
+<details>
+<summary><b>For Developers: Building from Source (Windows)</b></summary>
+
+### Prerequisites
+- [Rust (stable)](https://rustup.rs/) with MSVC Build Tools (`x86_64-pc-windows-msvc`)
+- [7-Zip](https://www.7-zip.org/) (used by `scripts/fetch-runtime.ps1` to extract official `libmpv-2.dll`)
+- Microsoft Edge WebView2 Runtime (preinstalled on Windows 10/11)
+
+### 1. Fetch External Runtime Binaries & Shaders
+Third-party binaries (`libmpv-2.dll`, `ffmpeg.exe`, `ffprobe.exe`, GLSL shaders) are excluded from Git. Fetch them from official upstream releases:
+
+```powershell
+./scripts/fetch-runtime.ps1
+```
+
+### 2. Run Unit Tests & Build Release
+
+```powershell
+cd src-tauri
+cargo test --lib
+cargo build --release
+Copy-Item target/release/zapcine.exe ../release/ZapCine.exe
+```
+
+</details>
 
 ---
 

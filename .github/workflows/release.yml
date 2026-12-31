@@ -8,6 +8,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -46,15 +50,16 @@ jobs:
 
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           & $csc /nologo /target:winexe /optimize+ `
-            "/win32icon:release/zapcine.ico" `
+            "/win32icon:release\zapcine.ico" `
             "/resource:ZapCine-Windows-x64-Portable.zip,payload.zip" `
             /r:System.IO.Compression.dll `
             /r:System.IO.Compression.FileSystem.dll `
             /r:System.Windows.Forms.dll `
             /r:System.Drawing.dll `
             /r:Microsoft.CSharp.dll `
-            /out:ZapCine-Setup.exe `
-            installer/SetupWizard.cs
+            "/out:ZapCine-Setup.exe" `
+            "installer\SetupWizard.cs"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
