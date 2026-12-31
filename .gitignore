@@ -1,0 +1,33 @@
+# Rust build outputs & machine-local Cargo config
+target/
+**/target/
+.cargo/
+src-tauri/gen/
+Cargo.lock.bak
+
+# Runtime binaries & shaders (downloaded via scripts/fetch-runtime.ps1 or CI)
+*.exe
+*.dll
+*.pdb
+release/runtime/*.js
+release/shaders/*.glsl
+src-tauri/bin/
+
+# Packaged installers & shortcuts
+installer/*.zip
+*.lnk
+
+# User databases, caches, logs & secrets
+*.db
+*.db-wal
+*.db-shm
+*.log
+.env
+.env.*
+
+# Editor & OS metadata
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

@@ -1,0 +1,51 @@
+[package]
+name = "crimson-cinema"
+version = "4.0.0"
+description = "Crimson Cinema — Standalone Pure-Rust + Tauri v2 + libmpv 4K HDR Media Center"
+authors = ["Crimson Cinema"]
+edition = "2021"
+
+[lib]
+name = "crimson_cinema_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip", "deflate"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+libloading = "0.8"
+encoding_rs = "0.8"
+dirs = "5"
+urlencoding = "2"
+raw-window-handle = "0.6"
+regex = "1"
+qrcode = "0.14"
+librqbit = { version = "9.1.0", default-features = false, features = ["rust-tls"] }
+argon2 = "0.5"
+aes-gcm = "0.10"
+hkdf = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+zeroize = "1.8"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_Security_Cryptography",
+    "Win32_System_Memory",
+] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

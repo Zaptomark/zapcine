@@ -1,0 +1,9 @@
+name = "crimson-sync-server"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+# Create a free KV namespace via: npx wrangler kv namespace create CRIMSON_VAULTS
+# Then paste the returned id below before running: npx wrangler deploy
+[[kv_namespaces]]
+binding = "CRIMSON_VAULTS"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
