@@ -1033,3 +1033,119 @@ pub async fn fetch_extras_videos(client: &Client, db: &AppDb, imdb_id: &str) -> 
     }
     out
 }
+
+/* ---------------- 8. IN-APP GITHUB RELEASES UPDATE CHECKER ---------------- */
+const GITHUB_LATEST_RELEASE_API: &str = "https://api.github.com/repos/Zaptomark/zapcine/releases/latest";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AppUpdateInfo {
+    pub current_version: String,
+    pub latest_version: String,
+    pub update_available: bool,
+    pub release_url: String,
+    pub setup_download_url: Option<String>,
+    pub portable_download_url: Option<String>,
+    pub published_at: Option<String>,
+    pub notes_summary: String,
+}
+
+fn parse_semver_tuple(raw: &str) -> (u64, u64, u64) {
+    let clean = raw
+        .trim()
+        .trim_start_matches('v')
+        .trim_start_matches('V')
+        .split(['-', '+'])
+        .next()
+        .unwrap_or("0.0.0");
+    let mut parts = clean.split('.').map(|s| s.parse::<u64>().unwrap_or(0));
+    (
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+    )
+}
+
+pub fn is_newer_semver(current: &str, latest: &str) -> bool {
+    parse_semver_tuple(latest) > parse_semver_tuple(current)
+}
+
+pub async fn check_github_update(client: &Client) -> Result<AppUpdateInfo, String> {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let resp = client
+        .get(GITHUB_LATEST_RELEASE_API)
+        .header("User-Agent", format!("ZapCine/{current}"))
+        .header("Accept", "application/vnd.github+json")
+        .timeout(Duration::from_secs(6))
+        .send()
+        .await
+        .map_err(|e| format!("GitHub sürüm kontrolü başarısız: {e}"))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("GitHub API HTTP {}", resp.status().as_u16()));
+    }
+
+    let val: Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Sürüm yanıtı okunamadı: {e}"))?;
+
+    let tag = val
+        .get("tag_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or(&current);
+    let latest_clean = tag.trim().trim_start_matches(['v', 'V']).to_string();
+    let release_url = val
+        .get("html_url")
+        .and_then(|v| v.as_str())
+        .unwrap_or("https://github.com/Zaptomark/zapcine/releases/latest")
+        .to_string();
+    let published_at = val
+        .get("published_at")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let body = val.get("body").and_then(|v| v.as_str()).unwrap_or("");
+    let notes_summary = body.chars().take(420).collect::<String>();
+
+    let mut setup_download_url = None;
+    let mut portable_download_url = None;
+    if let Some(assets) = val.get("assets").and_then(|v| v.as_array()) {
+        for a in assets {
+            let name = a.get("name").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+            let dl = a
+                .get("browser_download_url")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            if name.ends_with(".exe") && name.contains("setup") {
+                setup_download_url = dl;
+            } else if name.ends_with(".zip") && name.contains("portable") {
+                portable_download_url = dl;
+            }
+        }
+    }
+
+    Ok(AppUpdateInfo {
+        update_available: is_newer_semver(&current, &latest_clean),
+        current_version: current,
+        latest_version: latest_clean,
+        release_url,
+        setup_download_url,
+        portable_download_url,
+        published_at,
+        notes_summary,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_semver_update_comparison() {
+        assert!(is_newer_semver("4.0.0", "v4.0.1"));
+        assert!(is_newer_semver("4.0.0", "4.1.0"));
+        assert!(is_newer_semver("4.0.0", "5.0.0"));
+        assert!(!is_newer_semver("4.0.0", "v4.0.0"));
+        assert!(!is_newer_semver("4.0.0", "3.9.9"));
+        assert!(!is_newer_semver("4.1.0", "v4.0.9"));
+    }
+}

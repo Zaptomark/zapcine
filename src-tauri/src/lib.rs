@@ -1715,6 +1715,11 @@ async fn components_probe(state: State<'_, AppState>) -> Result<Value, String> {
 }
 
 #[tauri::command]
+async fn app_check_update(state: State<'_, AppState>) -> Result<extras::AppUpdateInfo, String> {
+    extras::check_github_update(&state.http).await
+}
+
+#[tauri::command]
 async fn shaders_download_all(state: State<'_, AppState>) -> Result<usize, String> {
     let list = shaders::list_presets();
     let mut ok_count = 0usize;
@@ -2294,6 +2299,7 @@ pub fn run() {
             alerts_check_4k,
             player_extract_thumb,
             components_probe,
+            app_check_update,
             shaders_download_all,
             monitors_list,
             window_move_to_monitor,

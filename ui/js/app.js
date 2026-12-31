@@ -492,6 +492,17 @@ async function boot() {
     }).catch(() => {});
   }
 
+  // Silent background GitHub Releases update check (12s after boot; notifies ONLY when a newer version exists!)
+  setTimeout(async () => {
+    try {
+      const info = await api.checkUpdate();
+      state.updateInfo = info;
+      if (info?.update_available) {
+        toast(`ZapCine v${info.latest_version} yayında — Ayarlar'dan tek tıkla güncelleyebilirsin`, 4200);
+      }
+    } catch {}
+  }, 12000);
+
   // Auto-sync Crimson Account E2EE Vault on boot if signed in (silently pulls newer revision from another PC!)
   if (state.crimsonAccount?.signed_in && state.crimsonAccount?.auto_sync) {
     api.accountSync('auto').then(async (res) => {

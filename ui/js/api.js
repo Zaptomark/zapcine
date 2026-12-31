@@ -164,6 +164,7 @@ export const api = {
   playerExtractThumb: (seconds, streamUrl = null) =>
     invoke('player_extract_thumb', { streamUrl, seconds }),
   componentsProbe: () => invoke('components_probe'),
+  checkUpdate: () => invoke('app_check_update'),
   shadersDownloadAll: () => invoke('shaders_download_all'),
   monitorsList: () => invoke('monitors_list'),
   moveToMonitor: (monitorIndex, fullscreen = true) =>

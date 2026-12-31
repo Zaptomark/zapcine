@@ -48,6 +48,22 @@ No compiler or extra runtime is required — `libmpv`, `FFmpeg`, and GPU GLSL sh
 
 ---
 
+## Visual Tour
+
+### Home — Bento Hero, Continue Watching & Upcoming Season Radar
+<img src="docs/images/tour-home.jpg" width="900" alt="ZapCine Home">
+
+### Discover — Mood Presets, Platform Catalogs & Smart Filters
+<img src="docs/images/tour-discover.jpg" width="900" alt="ZapCine Discover">
+
+### Live TV — 49 Official Free-to-Air Channels, Live EPG & Program Artwork
+<img src="docs/images/tour-livetv.jpg" width="900" alt="ZapCine Live TV and EPG">
+
+### ZapCine Account — Zero-Knowledge End-to-End Encrypted Cloud Vault
+<img src="docs/images/tour-vault.jpg" width="900" alt="ZapCine Zero-Knowledge Account Vault">
+
+---
+
 ## Key Features
 
 | Area | Highlights |
@@ -59,7 +75,7 @@ No compiler or extra runtime is required — `libmpv`, `FFmpeg`, and GPU GLSL sh
 | **Subtitle Studio v4 (Pure Rust)** | FFmpeg **audio-waveform VAD speech alignment**, piecewise commercial/act drift repair, 2-point FPS drift snapping (`25 ↔ 23.976`), 4K Remux/WEB-DL release scoring, zero-token sentence-stitched `EN → TR` translation, dual-subtitle mode, and optional Gemini/DeepL/SubDL API keys. |
 | **Zero-Knowledge Encrypted Vault Sync** | Works 100% locally in SQLite by default, or create a **ZapCine Account** protected by **Argon2id (64 MiB, 3 rounds) → HKDF-SHA256 → AES-256-GCM + Windows DPAPI** to sync addons, settings, library, progress, and Live TV favorites via a **private GitHub Secret Gist (\$0, serverless)**, a self-hosted **Cloudflare Workers Sync Server** ([sync-server/](sync-server/README.md)), or offline `.zcvault` files. |
 | **Live FTA TV & Custom M3U** | 49 official free-to-air Turkish broadcaster CDN streams (including 2K QHD TRT feeds), live EPG schedules with cached program artwork, favorites pinning, custom ordering, Turkish audio track preference, Picture-in-Picture (`Alt+P`), and custom `.m3u`/`.m3u8` import. |
-| **Local Disk, Trakt, Discord & Remote** | Offline local/external drive 4K MKV scanner, two-way **Trakt.tv** scrobbling, **Discord Rich Presence** with live progress & artwork, LAN **Mobile QR Wi-Fi Remote**, **Watch Party**, and an optional one-time Stremio import bridge. |
+| **Local Disk, Trakt, Discord & Auto-Update** | Offline local/external drive 4K MKV scanner, two-way **Trakt.tv** scrobbling, **Discord Rich Presence** with live progress & artwork, LAN **Mobile QR Wi-Fi Remote**, **Watch Party**, **in-app GitHub Releases update checker**, and an optional one-time Stremio import bridge. |
 
 ---
 

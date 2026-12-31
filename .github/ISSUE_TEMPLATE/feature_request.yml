@@ -1,0 +1,26 @@
+name: Feature Request / Özellik İsteği
+description: Suggest a new capability or enhancement for ZapCine.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Goal / İhtiyaç veya Hedef
+      description: What problem would this solve, or what workflow would it improve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution / Önerilen Çözüm
+      description: How should this work in ZapCine?
+    validations:
+      required: true
+  - type: checkboxes
+    id: policy
+    attributes:
+      label: Open-Source Policy / Açık Kaynak Kuralları
+      options:
+        - label: This feature does not require bundling unauthorized copyrighted streams or third-party pirate addons.
+          required: true

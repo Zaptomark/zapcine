@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/Zaptomark/zapcine/security/advisories/new
+    about: Please report cryptographic or security issues privately instead of opening a public issue.
+  - name: Open Media Addon Protocol Spec
+    url: https://github.com/Zaptomark/zapcine/blob/main/docs/ADDON_PROTOCOL.md
+    about: Documentation for building or connecting standard manifest.json addons.

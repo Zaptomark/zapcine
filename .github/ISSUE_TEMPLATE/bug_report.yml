@@ -1,0 +1,47 @@
+name: Bug Report / Hata Bildirimi
+description: Report a crash, playback issue, UI glitch, or sync error in ZapCine.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve **ZapCine**! / **ZapCine**'i geliştirmemize yardımcı olduğunuz için teşekkürler.
+  - type: input
+    id: version
+    attributes:
+      label: ZapCine Version / Sürüm
+      placeholder: "e.g. v4.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area / İlgili Bölüm
+      options:
+        - 4K HDR Player / libmpv
+        - Pure-Rust P2P Engine (librqbit)
+        - Subtitle Studio v4 / Sync / Translation
+        - GPU GLSL Upscaling
+        - Live TV / EPG / M3U
+        - ZapCine Account / E2EE Vault Sync
+        - Open Addons / Catalogs
+        - UI / Fullscreen / Installer
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened? / Ne oldu?
+      description: Describe the issue and steps to reproduce it.
+      placeholder: "1. Opened...\n2. Clicked...\n3. Observed..."
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: System Info / Sistem Bilgisi
+      description: Windows version, GPU model, monitor resolution/HDR status (do NOT paste API keys or tokens!).
+      placeholder: "Windows 11 24H2 · RTX 4070 · 2560x1440 HDR"
+    validations:
+      required: false

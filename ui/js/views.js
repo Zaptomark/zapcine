@@ -1824,6 +1824,29 @@ export async function renderSettings(callbacks) {
         </label>
       </div>
 
+      <!-- ZapCine Version & In-App GitHub Releases Update Checker -->
+      <div class="cc-row" style="margin-bottom:14px;flex-wrap:wrap;gap:12px">
+        <div class="cc-row-info" style="min-width:240px">
+          <div class="cc-row-title">
+            ZapCine Sürüm &amp; Güncelleme Denetleyicisi
+            <span class="sbadge ${state.updateInfo?.update_available ? 'q4k' : 'rd'}" id="set-upd-badge">
+              ${state.updateInfo?.update_available ? `Yeni: v${escHtml(state.updateInfo.latest_version)}` : `v${escHtml(state.updateInfo?.current_version || '4.0.0')} · Güncel`}
+            </span>
+          </div>
+          <div class="cc-row-desc" id="set-upd-desc">
+            ${state.updateInfo?.update_available
+              ? `ZapCine v${escHtml(state.updateInfo.latest_version)} yayınlandı! Tek tıkla güncel Windows kurulumunu indirebilirsin.`
+              : 'GitHub Releases (Zaptomark/zapcine) üzerinden yeni sürümleri tek tıkla denetle.'}
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${state.updateInfo?.update_available
+            ? `<button class="btn btn-primary btn-sm" id="set-dl-update">⬇ v${escHtml(state.updateInfo.latest_version)} İndir</button>`
+            : ''}
+          <button class="btn btn-soft btn-sm" id="set-check-update">Güncelleme Kontrol Et</button>
+        </div>
+      </div>
+
       <!-- Update 7: Network/Debrid Ping & Component Updater -->
       <div class="cc-row" style="margin-bottom:14px;flex-wrap:wrap;gap:12px">
         <div class="cc-row-info" style="min-width:240px">
@@ -2158,6 +2181,30 @@ export async function renderSettings(callbacks) {
     state.localItems = await api.localLibScan().catch(() => []);
     toast(`${state.localItems.length} yerel video güncellendi`);
     renderSettings(callbacks);
+  });
+  el.querySelector('#set-dl-update')?.addEventListener('click', () => {
+    const targetUrl = state.updateInfo?.setup_download_url || state.updateInfo?.release_url || 'https://github.com/Zaptomark/zapcine/releases/latest';
+    api.openExternalUrl(targetUrl).catch(() => {});
+    toast('Güncel ZapCine kurulumu tarayıcıda indirilmeye başlandı');
+  });
+  el.querySelector('#set-check-update')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Kontrol ediliyor...';
+    try {
+      const info = await api.checkUpdate();
+      state.updateInfo = info;
+      if (info?.update_available) {
+        toast(`Yeni sürüm bulundu: ZapCine v${info.latest_version}!`);
+      } else {
+        toast(`ZapCine v${info?.current_version || '4.0.0'} en güncel sürümde!`);
+      }
+      renderSettings(callbacks);
+    } catch (err) {
+      toast('Sürüm kontrol hatası: ' + err);
+      btn.disabled = false;
+      btn.textContent = 'Güncelleme Kontrol Et';
+    }
   });
   el.querySelector('#set-probe-net')?.addEventListener('click', async () => {
     const outEl = el.querySelector('#set-comp-status');
