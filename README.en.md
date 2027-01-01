@@ -11,7 +11,7 @@
 <br>
 
 [![Download Windows Setup](https://img.shields.io/badge/⬇_DOWNLOAD_(Windows_Setup)-ZapCine--Setup.exe-dc1a28?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Setup.exe)
-[![Portable ZIP](https://img.shields.io/badge/📦_Portable_ZIP-v4.0.4-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
+[![Portable ZIP](https://img.shields.io/badge/📦_Portable_ZIP-v4.0.5-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
 [![All Releases](https://img.shields.io/badge/🏷️_Releases-All_Versions-10b981?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases)
 
 <br>

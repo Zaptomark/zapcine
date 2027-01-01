@@ -707,3 +707,116 @@ export function renderTopbarAvatar() {
     letter.textContent = (activeP?.name?.[0] || state.session?.email?.[0] || 'C').toUpperCase();
   }
 }
+
+/**
+ * Enhances a horizontal strip (.episodes-track / .row-track) with:
+ * - Zero clunky scrollbar drag bar (hidden via CSS)
+ * - Silky rAF-interpolated mouse-wheel horizontal scrolling (releases at start/end edges so vertical page scroll never traps)
+ * - Floating translucent Left / Right edge arrow buttons on hover
+ */
+export function enhanceHorizontalTrack(trackEl, { wheelHorizontal = false } = {}) {
+  if (!trackEl || trackEl.dataset.hEnhanced === '1') return;
+  trackEl.dataset.hEnhanced = '1';
+
+  const parent = trackEl.parentNode;
+  if (!parent) return;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'h-track-wrap';
+  parent.insertBefore(wrap, trackEl);
+  wrap.appendChild(trackEl);
+
+  const mkArrow = (dir) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `h-track-arrow ${dir < 0 ? 'left' : 'right'} is-edge`;
+    btn.title = dir < 0 ? 'Sola Kaydır' : 'Sağa Kaydır';
+    btn.innerHTML = dir < 0
+      ? `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`
+      : `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`;
+    return btn;
+  };
+
+  const leftBtn = mkArrow(-1);
+  const rightBtn = mkArrow(1);
+  wrap.appendChild(leftBtn);
+  wrap.appendChild(rightBtn);
+
+  const syncEdges = () => {
+    const maxScroll = Math.max(0, trackEl.scrollWidth - trackEl.clientWidth);
+    const hasOverflow = maxScroll > 6;
+    leftBtn.classList.toggle('is-edge', !hasOverflow || trackEl.scrollLeft <= 3);
+    rightBtn.classList.toggle('is-edge', !hasOverflow || trackEl.scrollLeft >= maxScroll - 3);
+  };
+
+  let targetX = trackEl.scrollLeft;
+  let rafId = 0;
+
+  const stepSmooth = () => {
+    const diff = targetX - trackEl.scrollLeft;
+    if (Math.abs(diff) < 0.8) {
+      trackEl.scrollLeft = targetX;
+      rafId = 0;
+      syncEdges();
+      return;
+    }
+    trackEl.scrollLeft += diff * 0.24;
+    syncEdges();
+    rafId = requestAnimationFrame(stepSmooth);
+  };
+
+  const glideBy = (deltaPx) => {
+    const maxScroll = Math.max(0, trackEl.scrollWidth - trackEl.clientWidth);
+    if (!rafId) targetX = trackEl.scrollLeft;
+    targetX = Math.max(0, Math.min(maxScroll, targetX + deltaPx));
+    const prevBehavior = trackEl.style.scrollBehavior;
+    trackEl.style.scrollBehavior = 'auto';
+    if (!rafId) {
+      rafId = requestAnimationFrame(() => {
+        stepSmooth();
+        if (!rafId) trackEl.style.scrollBehavior = prevBehavior;
+      });
+    }
+  };
+
+  leftBtn.onclick = (e) => {
+    e.stopPropagation();
+    const jump = Math.max(460, Math.round(trackEl.clientWidth * 0.78));
+    glideBy(-jump);
+  };
+  rightBtn.onclick = (e) => {
+    e.stopPropagation();
+    const jump = Math.max(460, Math.round(trackEl.clientWidth * 0.78));
+    glideBy(jump);
+  };
+
+  trackEl.addEventListener('wheel', (e) => {
+    const maxScroll = trackEl.scrollWidth - trackEl.clientWidth;
+    if (maxScroll <= 6) return;
+
+    // Honor native horizontal trackpad gestures directly
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 2) return;
+
+    const useWheel = wheelHorizontal || e.shiftKey;
+    if (!useWheel) return;
+
+    const dy = e.deltaY;
+    if (!dy) return;
+    const atLeft = (rafId ? targetX : trackEl.scrollLeft) <= 2;
+    const atRight = (rafId ? targetX : trackEl.scrollLeft) >= maxScroll - 2;
+
+    // Release back to normal vertical page scroll once at either end so user is never trapped!
+    if ((dy < 0 && atLeft) || (dy > 0 && atRight)) return;
+
+    e.preventDefault();
+    glideBy(dy * 1.65);
+  }, { passive: false });
+
+  trackEl.addEventListener('scroll', syncEdges, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(syncEdges);
+    ro.observe(trackEl);
+  }
+  requestAnimationFrame(syncEdges);
+  setTimeout(syncEdges, 220);
+}

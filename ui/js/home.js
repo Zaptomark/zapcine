@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import {
   state, escHtml, toast, playUiSound, setAmbilightForGenres, saveJsonKey,
-  trGenre, toggleWatchQueue, requestTurkishTranslations,
+  trGenre, toggleWatchQueue, requestTurkishTranslations, enhanceHorizontalTrack,
 } from './store.js';
 import { mountNativeTrailer } from './trailer.js';
 
@@ -1132,6 +1132,7 @@ export function renderHome(callbacks) {
   }
 
   attachPosterCardEvents(el, callbacks);
+  el.querySelectorAll('.row-track').forEach(track => enhanceHorizontalTrack(track, { wheelHorizontal: false }));
   renderResumeDock(callbacks);
   scheduleBentoTrailer();
 }

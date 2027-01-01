@@ -11,7 +11,7 @@
 <br>
 
 [![Windows Kurulum İndir](https://img.shields.io/badge/⬇_İNDİR_(Windows_Setup)-ZapCine--Setup.exe-dc1a28?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Setup.exe)
-[![Taşınabilir Sürüm](https://img.shields.io/badge/📦_Taşınabilir_(Portable_ZIP)-v4.0.4-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
+[![Taşınabilir Sürüm](https://img.shields.io/badge/📦_Taşınabilir_(Portable_ZIP)-v4.0.5-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
 [![Tüm Sürümler](https://img.shields.io/badge/🏷️_Releases-Tüm_Sürümler-10b981?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases)
 
 <br>

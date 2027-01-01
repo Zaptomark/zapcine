@@ -3,7 +3,7 @@ import {
   state, escHtml, toast, playUiSound, calcEndTime, parseRuntimeMinutes, fmtTime,
   setAmbilightForGenres, trGenre, saveJsonKey, toggleWatchQueue, toggleWatchAlert,
   requestTurkishTranslations, rememberSourcePreference, filterAndRankStreams,
-  getStreamHealth, markStreamDead, scheduleAutoVaultSync,
+  getStreamHealth, markStreamDead, scheduleAutoVaultSync, enhanceHorizontalTrack,
 } from './store.js';
 import {
   videoIdOf, getSeriesProgressInfo, getMovieProgressInfo,
@@ -1195,6 +1195,11 @@ export async function renderDetail(mediaType, id, callbacks, opts = {}) {
     });
     const simTrack = el.querySelector('#detail-similar-track');
     if (simTrack) attachPosterCardEvents(simTrack, callbacks);
+
+    // Smooth mouse-wheel horizontal scrolling + hover arrows on Episodes, Trailers & Similar tracks
+    enhanceHorizontalTrack(el.querySelector('#episodes-track'), { wheelHorizontal: true });
+    enhanceHorizontalTrack(el.querySelector('#detail-extras-track'), { wheelHorizontal: true });
+    enhanceHorizontalTrack(simTrack, { wheelHorizontal: true });
 
     // Official Trailers & Extras inline cinema lightbox
     el.querySelectorAll('[data-extra-idx]').forEach(card => {
