@@ -195,6 +195,52 @@ pub async fn fetch_independent_catalog(
     Ok(json!({ "metas": metas }))
 }
 
+fn map_tvmaze_episodes_to_videos(clean_id: &str, ep_arr: &[Value]) -> Vec<Value> {
+    ep_arr
+        .iter()
+        .filter_map(|ep| {
+            let s = ep.get("season")?.as_i64()?;
+            let n = ep.get("number")?.as_i64()?;
+            if s <= 0 || n <= 0 {
+                return None;
+            }
+            let ep_name = ep.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            let released = ep
+                .get("airstamp")
+                .or_else(|| ep.get("airdate"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let overview = ep.get("summary").and_then(|v| v.as_str()).unwrap_or("");
+            let thumb = ep
+                .get("thumbnail")
+                .or_else(|| ep.pointer("/image/original"))
+                .or_else(|| ep.pointer("/image/medium"))
+                .or_else(|| ep.get("image"))
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty());
+            let rating = ep
+                .pointer("/rating/average")
+                .or_else(|| ep.get("rating"))
+                .and_then(|v| v.as_f64())
+                .filter(|&r| r > 0.0)
+                .map(|r| format!("{r:.1}"));
+            Some(json!({
+                "id": format!("{clean_id}:{s}:{n}"),
+                "season": s,
+                "episode": n,
+                "number": n,
+                "name": ep_name,
+                "title": ep_name,
+                "overview": overview,
+                "released": released,
+                "thumbnail": thumb,
+                "rating": rating,
+                "imdbRating": rating,
+            }))
+        })
+        .collect()
+}
+
 /// 100% Independent Full Metadata Engine (IMDb GraphQL + TVMaze Seasons/Episodes — zero Cinemeta!).
 pub async fn fetch_independent_meta(
     client: &Client,
@@ -293,6 +339,10 @@ pub async fn fetch_independent_meta(
     if let Some(obj) = meta.as_object_mut() {
         obj.insert("director".to_string(), json!(directors));
         obj.insert("cast".to_string(), json!(cast));
+        obj.insert(
+            "logo".to_string(),
+            json!(format!("https://images.metahub.space/logo/medium/{clean_id}/img")),
+        );
         if let Some(bg) = backdrop {
             obj.insert("background".to_string(), json!(bg));
         }
@@ -300,45 +350,16 @@ pub async fn fetch_independent_meta(
             obj.insert("trailers".to_string(), json!([{ "source": clean_id, "type": "Trailer" }]));
         }
 
-        // Attach TVMaze seasons + episode list for series!
+        // Attach TVMaze seasons + episode list (with HD stills & ratings!) for series
         if let Some(show_json) = tvm_opt {
             if let Some(sched) = normalize_tvmaze_schedule(&show_json) {
                 if let Some(st) = sched.status {
                     obj.insert("tvmazeStatus".to_string(), json!(st));
                 }
                 obj.insert("tvmazeSeasons".to_string(), sched.seasons.clone());
+                obj.insert("tvmazeEpisodes".to_string(), sched.episodes.clone());
                 if let Some(ep_arr) = sched.episodes.as_array() {
-                    let videos: Vec<Value> = ep_arr
-                        .iter()
-                        .filter_map(|ep| {
-                            let s = ep.get("season")?.as_i64()?;
-                            let n = ep.get("number")?.as_i64()?;
-                            if s <= 0 || n <= 0 {
-                                return None;
-                            }
-                            let ep_name = ep.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                            let released = ep
-                                .get("airstamp")
-                                .or_else(|| ep.get("airdate"))
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("");
-                            let overview = ep.get("summary").and_then(|v| v.as_str()).unwrap_or("");
-                            let thumb = ep.get("image").and_then(|v| v.as_str());
-                            let rating = ep.get("rating").and_then(|v| v.as_f64()).map(|r| format!("{r:.1}"));
-                            Some(json!({
-                                "id": format!("{clean_id}:{s}:{n}"),
-                                "season": s,
-                                "episode": n,
-                                "number": n,
-                                "name": ep_name,
-                                "title": ep_name,
-                                "overview": overview,
-                                "released": released,
-                                "thumbnail": thumb,
-                                "imdbRating": rating,
-                            }))
-                        })
-                        .collect();
+                    let videos = map_tvmaze_episodes_to_videos(clean_id, ep_arr);
                     obj.insert("videos".to_string(), json!(videos));
                 }
             }
@@ -407,5 +428,40 @@ mod tests {
             mapped["poster"],
             "https://m.media-amazon.com/images/M/MV5BTEST._V1_UX512_.jpg"
         );
+    }
+
+    #[test]
+    fn test_series_episode_thumbnails_and_ratings_mapping() {
+        let raw_show = json!({
+            "status": "Running",
+            "_embedded": {
+                "seasons": [{ "number": 2, "premiereDate": "2024-10-13", "episodeOrder": 20 }],
+                "episodes": [
+                    {
+                        "season": 2,
+                        "number": 11,
+                        "name": "Shades of Gray",
+                        "airdate": "2025-03-02",
+                        "airstamp": "2025-03-03T01:00:00+00:00",
+                        "rating": { "average": 8.0 },
+                        "image": {
+                            "medium": "https://static.tvmaze.com/uploads/images/medium_landscape/558/1395418.jpg",
+                            "original": "https://static.tvmaze.com/uploads/images/original_untouched/558/1395418.jpg"
+                        },
+                        "summary": "<p>Colter tracks a missing witness.</p>"
+                    }
+                ]
+            }
+        });
+        let sched = normalize_tvmaze_schedule(&raw_show).expect("schedule normalized");
+        let ep_arr = sched.episodes.as_array().unwrap();
+        let videos = map_tvmaze_episodes_to_videos("tt13875494", ep_arr);
+        assert_eq!(videos.len(), 1);
+        assert_eq!(
+            videos[0]["thumbnail"].as_str(),
+            Some("https://static.tvmaze.com/uploads/images/original_untouched/558/1395418.jpg")
+        );
+        assert_eq!(videos[0]["rating"].as_str(), Some("8.0"));
+        assert_eq!(videos[0]["imdbRating"].as_str(), Some("8.0"));
     }
 }

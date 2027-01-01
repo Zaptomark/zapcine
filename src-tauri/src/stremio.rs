@@ -710,8 +710,8 @@ pub fn normalize_tvmaze_schedule(show_json: &Value) -> Option<TvmazeSchedule> {
                 .map(strip_basic_html)
                 .filter(|t| !t.is_empty());
             let thumb = e
-                .pointer("/image/medium")
-                .or_else(|| e.pointer("/image/original"))
+                .pointer("/image/original")
+                .or_else(|| e.pointer("/image/medium"))
                 .and_then(|v| v.as_str())
                 .map(|u| u.to_string());
             Some(json!({

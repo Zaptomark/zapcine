@@ -420,7 +420,7 @@ async fn stremio_enrich_items(
             continue;
         }
         let mtype = if item.media_type == "series" { "series" } else { "movie" }.to_string();
-        let meta_key = format!("meta:{mtype}:{clean_id}");
+        let meta_key = format!("meta_v2:{mtype}:{clean_id}");
         let http = state.http.clone();
         let db = state.db.clone();
         let cache = state.cache.clone();
@@ -625,7 +625,7 @@ async fn stremio_fetch_meta(
     id: String,
 ) -> Result<Value, String> {
     let clean_id = id.split(':').next().unwrap_or(&id).to_string();
-    let key = format!("meta:{media_type}:{clean_id}");
+    let key = format!("meta_v2:{media_type}:{clean_id}");
 
     let spawn_tvmaze_if_needed = |val: &Value| {
         if media_type != "series" || !clean_id.starts_with("tt") {
@@ -889,7 +889,7 @@ async fn stremio_prefetch(
     include_streams: bool,
 ) -> Result<(), String> {
     let clean_id = id.split(':').next().unwrap_or(&id).to_string();
-    let meta_key = format!("meta:{media_type}:{clean_id}");
+    let meta_key = format!("meta_v2:{media_type}:{clean_id}");
 
     // 1. Warm Meta if not cached
     if state.cache.get_meta(&meta_key).is_none() && state.cache.try_mark_prefetch(&meta_key) {

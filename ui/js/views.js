@@ -1830,7 +1830,7 @@ export async function renderSettings(callbacks) {
           <div class="cc-row-title">
             ZapCine Sürüm &amp; Güncelleme Denetleyicisi
             <span class="sbadge ${state.updateInfo?.update_available ? 'q4k' : 'rd'}" id="set-upd-badge">
-              ${state.updateInfo?.update_available ? `Yeni: v${escHtml(state.updateInfo.latest_version)}` : `v${escHtml(state.updateInfo?.current_version || '4.0.0')} · Güncel`}
+              ${state.updateInfo?.update_available ? `Yeni: v${escHtml(state.updateInfo.latest_version)}` : `v${escHtml(state.updateInfo?.current_version || '4.0.1')} · Güncel`}
             </span>
           </div>
           <div class="cc-row-desc" id="set-upd-desc">
@@ -2197,7 +2197,7 @@ export async function renderSettings(callbacks) {
       if (info?.update_available) {
         toast(`Yeni sürüm bulundu: ZapCine v${info.latest_version}!`);
       } else {
-        toast(`ZapCine v${info?.current_version || '4.0.0'} en güncel sürümde!`);
+        toast(`ZapCine v${info?.current_version || '4.0.1'} en güncel sürümde!`);
       }
       renderSettings(callbacks);
     } catch (err) {

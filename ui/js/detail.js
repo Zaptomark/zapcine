@@ -871,7 +871,7 @@ export async function renderDetail(mediaType, id, callbacks, opts = {}) {
       <div class="detail-ui-fade">
         <div class="detail-hero-box">
           ${meta.logo
-            ? `<img class="detail-logo" src="${escHtml(meta.logo)}" alt="${escHtml(meta.name)}" onerror="this.style.display='none'" />`
+            ? `<img class="detail-logo" src="${escHtml(meta.logo)}" alt="${escHtml(meta.name)}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block'" /><h1 class="detail-title-fallback" style="display:none">${escHtml(meta.name)}</h1>`
             : `<h1 class="detail-title-fallback">${escHtml(meta.name)}</h1>`}
 
           <div class="detail-meta-line">
