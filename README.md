@@ -4,7 +4,7 @@
 
 # ZapCine
 
-**Windows için %100 Saf Rust + Tauri v2 + Gömülü `libmpv` 4K HDR Masaüstü Medya Merkezi**
+**Windows için Rust Backend + Tauri v2 + Gömülü `libmpv` 4K HDR Masaüstü Medya Merkezi**
 
 **Türkçe** · [English](README.en.md)
 
@@ -17,7 +17,7 @@
 <br>
 
 ![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-18181b?style=flat-square&logo=windows&logoColor=white)
-![Rust](https://img.shields.io/badge/Engine-100%25%20Pure%20Rust%20%2B%20Tauri%20v2-18181b?style=flat-square&logo=rust&logoColor=e50914)
+![Rust](https://img.shields.io/badge/Backend-Rust%20%2B%20Tauri%20v2-18181b?style=flat-square&logo=rust&logoColor=e50914)
 ![Player](https://img.shields.io/badge/Video-libmpv%204K%20HDR%20%2F%20Dolby%20Vision-18181b?style=flat-square)
 [![Security](https://img.shields.io/badge/Security-Argon2id%20%2B%20AES--256--GCM%20%2B%20DPAPI-18181b?style=flat-square)](SECURITY.md)
 [![License](https://img.shields.io/badge/License-MIT-18181b?style=flat-square)](LICENSE)
@@ -28,7 +28,7 @@
 
 **ZapCine**, hiçbir zorunlu hesap, Node.js veya harici yardımcı program gerektirmeden çalışan, tamamen **yerel öncelikli (Local-First)** bir 4K HDR sinema ve medya merkezidir.
 
-Gömülü donanım hızlandırmalı `libmpv` oynatıcısını, **%100 saf Rust P2P (`librqbit`) akış motorunu**, ses dalgasından otomatik hizalama yapan **Altyazı Stüdyosu v4**'ü, gerçek zamanlı GPU GLSL upscaling'i (**Anime4K / FSRCNNX / AMD CAS**), EPG destekli şifresiz ulusal Canlı TV'yi ve **Zero-Knowledge uçtan uca şifreli bulut kasasını** tek bir hızlı uygulamada birleştirir.
+Gömülü donanım hızlandırmalı `libmpv` oynatıcısını, **Node.js gerektirmeyen saf Rust P2P (`librqbit`) akış motorunu**, ses dalgasından otomatik hizalama yapan **Altyazı Stüdyosu v4**'ü, gerçek zamanlı GPU GLSL upscaling'i (**Anime4K / FSRCNNX / AMD CAS**), EPG destekli şifresiz ulusal Canlı TV'yi, hafif Vanilla JS/CSS arayüzünü ve **Zero-Knowledge uçtan uca şifreli bulut kasasını** tek bir hızlı uygulamada birleştirir.
 
 ---
 

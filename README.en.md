@@ -4,7 +4,7 @@
 
 # ZapCine
 
-**100% Pure-Rust + Tauri v2 + Native `libmpv` 4K HDR Desktop Media Center for Windows**
+**Rust Backend + Tauri v2 + Native `libmpv` 4K HDR Desktop Media Center for Windows**
 
 [Türkçe](README.md) · **English**
 
@@ -17,7 +17,7 @@
 <br>
 
 ![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-18181b?style=flat-square&logo=windows&logoColor=white)
-![Rust](https://img.shields.io/badge/Engine-100%25%20Pure%20Rust%20%2B%20Tauri%20v2-18181b?style=flat-square&logo=rust&logoColor=e50914)
+![Rust](https://img.shields.io/badge/Backend-Rust%20%2B%20Tauri%20v2-18181b?style=flat-square&logo=rust&logoColor=e50914)
 ![Player](https://img.shields.io/badge/Video-libmpv%204K%20HDR%20%2F%20Dolby%20Vision-18181b?style=flat-square)
 [![Security](https://img.shields.io/badge/Security-Argon2id%20%2B%20AES--256--GCM%20%2B%20DPAPI-18181b?style=flat-square)](SECURITY.md)
 [![License](https://img.shields.io/badge/License-MIT-18181b?style=flat-square)](LICENSE)
@@ -28,7 +28,7 @@
 
 **ZapCine** is a standalone, **local-first** 4K HDR desktop media center for Windows requiring **no mandatory account**, **no Node.js**, and **no external daemon**.
 
-It brings together an embedded hardware-accelerated `libmpv` video engine, a **100% pure-Rust P2P (`librqbit`) BitTorrent-to-HTTP streamer**, an independent catalog and metadata engine, an audio-synced **Subtitle Studio v4**, real-time GPU GLSL upscaling (**Anime4K / FSRCNNX / AMD CAS**), free-to-air Live TV with EPG & artwork, and **Zero-Knowledge end-to-end encrypted vault sync**.
+It brings together an embedded hardware-accelerated `libmpv` video engine, a **pure-Rust P2P (`librqbit`) BitTorrent-to-HTTP streamer (zero Node.js)**, an independent catalog and metadata engine, an audio-synced **Subtitle Studio v4**, real-time GPU GLSL upscaling (**Anime4K / FSRCNNX / AMD CAS**), free-to-air Live TV with EPG & artwork, a zero-bundler Vanilla JS/CSS interface, and **Zero-Knowledge end-to-end encrypted vault sync**.
 
 ---
 

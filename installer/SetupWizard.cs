@@ -125,7 +125,7 @@ namespace CrimsonSetup
             };
             var sub = new Label
             {
-                Text = "Bağımsız %100 Saf Rust + 4K HDR libmpv Sinema İstemcisi · v4.0",
+                Text = "Bağımsız Rust + Tauri v2 + 4K HDR libmpv Medya Merkezi · v4.0",
                 Font = new Font("Segoe UI", 9f),
                 ForeColor = Color.FromArgb(156, 163, 175),
                 Location = new Point(28, 54),

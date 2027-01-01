@@ -1,7 +1,7 @@
 [package]
 name = "zapcine"
 version = "4.0.0"
-description = "ZapCine — Standalone Pure-Rust + Tauri v2 + libmpv 4K HDR Media Center"
+description = "ZapCine — Standalone Rust + Tauri v2 + libmpv 4K HDR Media Center (Pure-Rust P2P)"
 authors = ["Zaptomark"]
 edition = "2021"
 
