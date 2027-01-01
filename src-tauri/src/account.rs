@@ -59,6 +59,7 @@ const SYNC_KEYS_CORE: &[&str] = &[
     "cc_livetv_favs",
     "cc_livetv_order",
     "cc_livetv_custom",
+    "cc_livetv_custom_channels",
 ];
 
 /// Optional user-owned API keys (still 100% AES-256-GCM E2EE; user can toggle inclusion off).

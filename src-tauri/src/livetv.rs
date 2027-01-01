@@ -1,3 +1,10 @@
+//! Optional Live TV / M3U8 IPTV Player Engine (BYO Playlists — Zero Bundled Streams)
+//!
+//! ZapCine does not bundle, host, scrape, or proxy any television streams or broadcaster URLs.
+//! Users who opt into the Live TV module from Settings can import their own legal `.m3u` / `.m3u8`
+//! playlists (via URL, local file, or pasted text) with favorites, custom ordering, Mini PiP,
+//! GPU GLSL upscaling, and optional EPG lookup.
+
 use crate::db::AppDb;
 use regex::Regex;
 use reqwest::Client;
@@ -12,7 +19,7 @@ const LIVE_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LiveSource {
-    /// "tmgrup" | "page_m3u8" | "direct"
+    /// "direct" (HTTP/HTTPS HLS or direct media stream supplied by the user's M3U playlist)
     pub kind: String,
     pub url: String,
     pub referer: Option<String>,
@@ -30,6 +37,8 @@ pub struct LiveChannel {
     pub logo: Option<String>,
     pub featured: bool,
     pub custom: bool,
+    #[serde(default)]
+    pub epg_slug: Option<String>,
     pub sources: Vec<LiveSource>,
 }
 
@@ -84,11 +93,6 @@ fn og_image_regex() -> &'static Regex {
     })
 }
 
-fn m3u8_url_regex() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r#"https?:\\?/\\?/[^"'\s\\<>]+\.m3u8[^"'\s\\<>]*"#).unwrap())
-}
-
 fn direct(url: &str, referer: Option<&str>) -> LiveSource {
     LiveSource {
         kind: "direct".to_string(),
@@ -98,671 +102,13 @@ fn direct(url: &str, referer: Option<&str>) -> LiveSource {
     }
 }
 
-fn tmgrup(stream_url: &str, referer: &str) -> LiveSource {
-    LiveSource {
-        kind: "tmgrup".to_string(),
-        url: stream_url.to_string(),
-        referer: Some(referer.to_string()),
-        pattern: None,
-    }
-}
-
-fn page_m3u8(page_url: &str, pattern: Option<&str>, referer: &str) -> LiveSource {
-    LiveSource {
-        kind: "page_m3u8".to_string(),
-        url: page_url.to_string(),
-        referer: Some(referer.to_string()),
-        pattern: pattern.map(|s| s.to_string()),
-    }
-}
-
-/// Curated Turkish Free-to-Air (şifresiz resmi) live TV channels — ATV #1, 2K QHD/1080p prioritized, Kids & Cartoons included!
-pub fn curated_turkish_channels() -> Vec<LiveChannel> {
-    vec![
-        // ==================== ULUSAL & EĞLENCE ====================
-        LiveChannel {
-            id: "tr-atv".to_string(),
-            name: "ATV".to_string(),
-            short_code: "ATV".to_string(),
-            category: "ulusal".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#dc2626".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![
-                tmgrup("https://trkvz-live.ercdn.net/atvhd/atvhd.m3u8", "https://www.atv.com.tr/"),
-                direct("https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/atv/atv_1080p.m3u8", Some("https://www.atv.com.tr/")),
-            ],
-        },
-        LiveChannel {
-            id: "tr-trt1".to_string(),
-            name: "TRT 1".to_string(),
-            short_code: "TRT1".to_string(),
-            category: "ulusal".to_string(),
-            quality: "2K".to_string(),
-            accent: "#e11d48".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![direct("https://tv-trt1.medya.trt.com.tr/master.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-kanald".to_string(),
-            name: "Kanal D".to_string(),
-            short_code: "KD".to_string(),
-            category: "ulusal".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#0284c7".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![
-                direct("https://demiroren.daioncdn.net/kanald/kanald.m3u8?app=kanald_web&ce=3", Some("https://www.kanald.com.tr/")),
-                page_m3u8("https://www.kanald.com.tr/canli-yayin", Some("kanald"), "https://www.kanald.com.tr/"),
-                direct("https://kdlive.duhnet.tv/S2/HLS_LIVE/kanalddainp/playlist.m3u8", Some("https://www.kanald.com.tr/")),
-            ],
-        },
-        LiveChannel {
-            id: "tr-showtv".to_string(),
-            name: "Show TV".to_string(),
-            short_code: "SHOW".to_string(),
-            category: "ulusal".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#ea580c".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![
-                direct("https://rmtftbjlne.turknet.ercdn.net/bpeytmnqyp/showtv/showtv_1080p.m3u8", Some("https://www.showtv.com.tr/")),
-                page_m3u8("https://www.showtv.com.tr/canli-yayin", Some("showtv"), "https://www.showtv.com.tr/"),
-            ],
-        },
-        LiveChannel {
-            id: "tr-now".to_string(),
-            name: "NOW".to_string(),
-            short_code: "NOW".to_string(),
-            category: "ulusal".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#ef4444".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![
-                page_m3u8("https://www.nowtv.com.tr/canli-yayin", Some("nowtv"), "https://www.nowtv.com.tr/"),
-                direct("https://now-tv-m3u8.onrender.com/stream/nowtv.m3u8", Some("https://www.nowtv.com.tr/")),
-            ],
-        },
-        LiveChannel {
-            id: "tr-startv".to_string(),
-            name: "Star TV".to_string(),
-            short_code: "STAR".to_string(),
-            category: "ulusal".to_string(),
-            quality: "HD".to_string(),
-            accent: "#be123c".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![
-                direct("https://dogus.daioncdn.net/startv/startv.m3u8?app=a20ac41e-bdc3-4aa1-934d-26b484480ac9&ce=3", Some("https://www.startv.com.tr/")),
-                page_m3u8("https://www.startv.com.tr/canli-yayin", Some("startv"), "https://www.startv.com.tr/"),
-            ],
-        },
-        LiveChannel {
-            id: "tr-tv8".to_string(),
-            name: "TV8".to_string(),
-            short_code: "TV8".to_string(),
-            category: "ulusal".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#2563eb".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![
-                direct("https://tv8.daioncdn.net/tv8/tv8.m3u8?app=7ddc255a-ef47-4e81-ab14-c0e5f2949788&ce=3", Some("https://www.tv8.com.tr/")),
-                page_m3u8("https://www.tv8.com.tr/canli-yayin", Some("tv8"), "https://www.tv8.com.tr/"),
-            ],
-        },
-        LiveChannel {
-            id: "tr-teve2".to_string(),
-            name: "teve2".to_string(),
-            short_code: "TV2".to_string(),
-            category: "ulusal".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#0891b2".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![
-                direct("https://demiroren.daioncdn.net/teve2/teve2.m3u8?ce=3&app=6aab838a-437e-4a1b-bbd0-e30f79cdbbbd", Some("https://www.teve2.com.tr/")),
-                page_m3u8("https://www.teve2.com.tr/canli-yayin", Some("teve2"), "https://www.teve2.com.tr/"),
-            ],
-        },
-        LiveChannel {
-            id: "tr-cnbce".to_string(),
-            name: "CNBC-e".to_string(),
-            short_code: "CNBC".to_string(),
-            category: "ulusal".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#0f766e".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://hnpsechtsc.turknet.ercdn.net/xpnvudnlsv/cnbc-e/cnbc-e.m3u8", Some("https://www.cnbce.com/"))],
-        },
-        LiveChannel {
-            id: "tr-a2tv".to_string(),
-            name: "a2 TV".to_string(),
-            short_code: "a2".to_string(),
-            category: "ulusal".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#b91c1c".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![
-                direct("https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/a2tv/a2tv.m3u8", Some("https://www.atv.com.tr/")),
-                tmgrup("https://trkvz-live.ercdn.net/a2tv/a2tv.m3u8", "https://www.atv.com.tr/"),
-            ],
-        },
-        LiveChannel {
-            id: "tr-kanal7".to_string(),
-            name: "Kanal 7".to_string(),
-            short_code: "K7".to_string(),
-            category: "ulusal".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#0d9488".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://kanal7-live.daioncdn.net/kanal7/kanal7.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-beyaztv".to_string(),
-            name: "Beyaz TV".to_string(),
-            short_code: "BYZ".to_string(),
-            category: "ulusal".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#475569".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://beyaztv-live.daioncdn.net/beyaztv/beyaztv.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-360".to_string(),
-            name: "360 TV".to_string(),
-            short_code: "360".to_string(),
-            category: "ulusal".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#7c3aed".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://360tv-live.lg.mncdn.com/tv360_turkmedya/live.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-trtavaz".to_string(),
-            name: "TRT Avaz".to_string(),
-            short_code: "AVZ".to_string(),
-            category: "ulusal".to_string(),
-            quality: "2K".to_string(),
-            accent: "#0369a1".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://tv-trtavaz.medya.trt.com.tr/master.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-trtturk".to_string(),
-            name: "TRT Türk".to_string(),
-            short_code: "TRTK".to_string(),
-            category: "ulusal".to_string(),
-            quality: "2K".to_string(),
-            accent: "#dc2626".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://tv-trtturk.medya.trt.com.tr/master.m3u8", None)],
-        },
-        // ==================== ÇOCUK & ÇİZGİ FİLM ====================
-        LiveChannel {
-            id: "tr-trtcocuk".to_string(),
-            name: "TRT Çocuk".to_string(),
-            short_code: "ÇCK".to_string(),
-            category: "cocuk".to_string(),
-            quality: "2K".to_string(),
-            accent: "#f59e0b".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![direct("https://tv-trtcocuk.medya.trt.com.tr/master.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-minikago".to_string(),
-            name: "MinikaGO".to_string(),
-            short_code: "MGO".to_string(),
-            category: "cocuk".to_string(),
-            quality: "HD".to_string(),
-            accent: "#16a34a".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![
-                direct("https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/minikago/minikago.m3u8", Some("https://www.minikago.com.tr/")),
-                tmgrup("https://trkvz-live.ercdn.net/minikago/minikago.m3u8", "https://www.minikago.com.tr/"),
-            ],
-        },
-        LiveChannel {
-            id: "tr-minikacocuk".to_string(),
-            name: "MinikaÇocuk".to_string(),
-            short_code: "MÇK".to_string(),
-            category: "cocuk".to_string(),
-            quality: "HD".to_string(),
-            accent: "#ea580c".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![
-                direct("https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/minikago_cocuk/minikago_cocuk.m3u8", Some("https://www.minikacocuk.com.tr/")),
-                tmgrup("https://trkvz-live.ercdn.net/minikagococuk/minikagococuk.m3u8", "https://www.minikacocuk.com.tr/"),
-            ],
-        },
-        LiveChannel {
-            id: "tr-trtdiyanetcocuk".to_string(),
-            name: "TRT Diyanet Çocuk".to_string(),
-            short_code: "DÇK".to_string(),
-            category: "cocuk".to_string(),
-            quality: "2K".to_string(),
-            accent: "#0d9488".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://tv-trtdiyanetcocuk.medya.trt.com.tr/master.m3u8", None)],
-        },
-        // ==================== SPOR (RESMİ ŞİFRESİZ) ====================
-        LiveChannel {
-            id: "tr-trtspor".to_string(),
-            name: "TRT Spor".to_string(),
-            short_code: "TS".to_string(),
-            category: "spor".to_string(),
-            quality: "2K".to_string(),
-            accent: "#0369a1".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![direct("https://tv-trtspor1.medya.trt.com.tr/master.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-trtspor-yildiz".to_string(),
-            name: "TRT Spor Yıldız".to_string(),
-            short_code: "TSY".to_string(),
-            category: "spor".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#0284c7".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://trt.daioncdn.net/trtspor-yildiz/master.m3u8?app=web&platform=trtspor", None)],
-        },
-        LiveChannel {
-            id: "tr-aspor".to_string(),
-            name: "A Spor".to_string(),
-            short_code: "ASP".to_string(),
-            category: "spor".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#d97706".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![
-                direct("https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/aspor/aspor.m3u8", Some("https://www.aspor.com.tr/")),
-                tmgrup("https://trkvz-live.ercdn.net/asporhd/asporhd.m3u8", "https://www.aspor.com.tr/"),
-            ],
-        },
-        LiveChannel {
-            id: "tr-tv85".to_string(),
-            name: "TV8,5".to_string(),
-            short_code: "8,5".to_string(),
-            category: "spor".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#1d4ed8".to_string(),
-            logo: None,
-            featured: true,
-            custom: false,
-            sources: vec![direct("https://tv8.daioncdn.net/tv8bucuk/tv8bucuk.m3u8?app=tv8bucuk_web&ce=3", Some("https://www.tv8bucuk.com/"))],
-        },
-        LiveChannel {
-            id: "tr-htspor".to_string(),
-            name: "HT Spor".to_string(),
-            short_code: "HTS".to_string(),
-            category: "spor".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#b91c1c".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![
-                direct("https://ciner.daioncdn.net/ht-spor/ht-spor.m3u8?app=web", Some("https://www.htspor.com/")),
-                page_m3u8("https://www.htspor.com/canli-yayin", Some("ht-spor"), "https://www.htspor.com/"),
-            ],
-        },
-        LiveChannel {
-            id: "tr-fbtv".to_string(),
-            name: "FB TV".to_string(),
-            short_code: "FB".to_string(),
-            category: "spor".to_string(),
-            quality: "HD".to_string(),
-            accent: "#ca8a04".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("http://1hskrdto.rocketcdn.com/fenerbahcetv.smil/playlist.m3u8", None)],
-        },
-        // ==================== HABER & EKONOMİ ====================
-        LiveChannel {
-            id: "tr-trthaber".to_string(),
-            name: "TRT Haber".to_string(),
-            short_code: "TH".to_string(),
-            category: "haber".to_string(),
-            quality: "2K".to_string(),
-            accent: "#dc2626".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://tv-trthaber.medya.trt.com.tr/master.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-ntv".to_string(),
-            name: "NTV".to_string(),
-            short_code: "NTV".to_string(),
-            category: "haber".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#16a34a".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://dogus.daioncdn.net/ntv/ntv.m3u8?app=ntv_web", Some("https://www.ntv.com.tr/"))],
-        },
-        LiveChannel {
-            id: "tr-haberturk".to_string(),
-            name: "Habertürk".to_string(),
-            short_code: "HT".to_string(),
-            category: "haber".to_string(),
-            quality: "HD".to_string(),
-            accent: "#b91c1c".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://tv.ensonhaber.com/haberturk/haberturk.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-cnnturk".to_string(),
-            name: "CNN Türk".to_string(),
-            short_code: "CNN".to_string(),
-            category: "haber".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#dc2626".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![
-                page_m3u8("https://www.cnnturk.com/canli-yayin", Some("cnnturk"), "https://www.cnnturk.com/"),
-                direct("https://live.duhnet.tv/S2/HLS_LIVE/cnnturknp/playlist.m3u8", Some("https://www.cnnturk.com/")),
-            ],
-        },
-        LiveChannel {
-            id: "tr-ahaber".to_string(),
-            name: "A Haber".to_string(),
-            short_code: "AHB".to_string(),
-            category: "haber".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#991b1b".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![
-                direct("https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/ahaber/ahaber.m3u8", Some("https://www.ahaber.com.tr/")),
-                tmgrup("https://trkvz-live.ercdn.net/ahaberhd/ahaberhd.m3u8", "https://www.ahaber.com.tr/"),
-            ],
-        },
-        LiveChannel {
-            id: "tr-haberglobal".to_string(),
-            name: "Haber Global".to_string(),
-            short_code: "HG".to_string(),
-            category: "haber".to_string(),
-            quality: "HD".to_string(),
-            accent: "#0f766e".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://tv.ensonhaber.com/haberglobal/haberglobal.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-24tv".to_string(),
-            name: "24 TV".to_string(),
-            short_code: "24".to_string(),
-            category: "haber".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#b91c1c".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://kanal24-live.lg.mncdn.com/kanal24_turkmedya/live.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-tgrthaber".to_string(),
-            name: "TGRT Haber".to_string(),
-            short_code: "TGRT".to_string(),
-            category: "haber".to_string(),
-            quality: "HD".to_string(),
-            accent: "#0369a1".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://canli.tgrthaber.com/tgrt.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-ulketv".to_string(),
-            name: "Ülke TV".to_string(),
-            short_code: "ÜLK".to_string(),
-            category: "haber".to_string(),
-            quality: "HD".to_string(),
-            accent: "#dc2626".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://livetv.radyotvonline.net/kanal7live/ulketv/playlist.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-apara".to_string(),
-            name: "A Para".to_string(),
-            short_code: "APR".to_string(),
-            category: "haber".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#b45309".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![
-                direct("https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/apara/apara.m3u8", Some("https://www.apara.com.tr/")),
-                tmgrup("https://trkvz-live.ercdn.net/apara/apara.m3u8", "https://www.apara.com.tr/"),
-            ],
-        },
-        LiveChannel {
-            id: "tr-bloomberght".to_string(),
-            name: "Bloomberg HT".to_string(),
-            short_code: "BHT".to_string(),
-            category: "haber".to_string(),
-            quality: "HD".to_string(),
-            accent: "#1d4ed8".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://ciner.daioncdn.net/bloomberght/bloomberght.m3u8?app=web", None)],
-        },
-        LiveChannel {
-            id: "tr-flashhaber".to_string(),
-            name: "Flash Haber".to_string(),
-            short_code: "FLH".to_string(),
-            category: "haber".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#dc2626".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://b01c02nl.mediatriple.net/videoonlylive/mtyycglqauzjhlive/broadcast_67c053c48829f.smil/playlist.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-halktv".to_string(),
-            name: "Halk TV".to_string(),
-            short_code: "HLK".to_string(),
-            category: "haber".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#dc2626".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://halktv-live.daioncdn.net/halktv/halktv.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-ekoturk".to_string(),
-            name: "Ekotürk".to_string(),
-            short_code: "EKO".to_string(),
-            category: "haber".to_string(),
-            quality: "HD".to_string(),
-            accent: "#15803d".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://cdn.ekoturk.net/hls/master.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-trtworld".to_string(),
-            name: "TRT World".to_string(),
-            short_code: "TRTW".to_string(),
-            category: "haber".to_string(),
-            quality: "2K".to_string(),
-            accent: "#0284c7".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://tv-trtworld.medya.trt.com.tr/master.m3u8", None)],
-        },
-        // ==================== BELGESEL, KÜLTÜR & MÜZİK ====================
-        LiveChannel {
-            id: "tr-trtbelgesel".to_string(),
-            name: "TRT Belgesel".to_string(),
-            short_code: "BLG".to_string(),
-            category: "belgesel".to_string(),
-            quality: "2K".to_string(),
-            accent: "#15803d".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://tv-trtbelgesel.medya.trt.com.tr/master.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-trt2".to_string(),
-            name: "TRT 2".to_string(),
-            short_code: "TRT2".to_string(),
-            category: "belgesel".to_string(),
-            quality: "2K".to_string(),
-            accent: "#6d28d9".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://tv-trt2.medya.trt.com.tr/master.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-vavtv".to_string(),
-            name: "Vav TV".to_string(),
-            short_code: "VAV".to_string(),
-            category: "belgesel".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#0f766e".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://playlist.fasttvcdn.com/pl/rfrk9821hdy9dayo8wfyha/kltr-sanat-tv/playlist.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-trtmuzik".to_string(),
-            name: "TRT Müzik".to_string(),
-            short_code: "MZK".to_string(),
-            category: "belgesel".to_string(),
-            quality: "2K".to_string(),
-            accent: "#db2777".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://tv-trtmuzik.medya.trt.com.tr/master.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-powertv".to_string(),
-            name: "Power TV".to_string(),
-            short_code: "PWR".to_string(),
-            category: "belgesel".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#dc2626".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://livetv.powerapp.com.tr/powerTV/powerhd.smil/playlist.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-powerturk".to_string(),
-            name: "PowerTürk TV".to_string(),
-            short_code: "PTRK".to_string(),
-            category: "belgesel".to_string(),
-            quality: "1080p".to_string(),
-            accent: "#be123c".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://livetv.powerapp.com.tr/powerturkTV/powerturkhd.smil/playlist.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-kralpop".to_string(),
-            name: "Kral Pop TV".to_string(),
-            short_code: "KRL".to_string(),
-            category: "belgesel".to_string(),
-            quality: "HD".to_string(),
-            accent: "#7c3aed".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://dogus.daioncdn.net/kralpoptv/kralpoptv.m3u8?app=kralpoptv_web", None)],
-        },
-        LiveChannel {
-            id: "tr-dreamturk".to_string(),
-            name: "Dream Türk".to_string(),
-            short_code: "DRM".to_string(),
-            category: "belgesel".to_string(),
-            quality: "HD".to_string(),
-            accent: "#0284c7".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://live.duhnet.tv/S2/HLS_LIVE/dreamturknp/playlist.m3u8", None)],
-        },
-        LiveChannel {
-            id: "tr-number1".to_string(),
-            name: "Number 1 TV".to_string(),
-            short_code: "NR1".to_string(),
-            category: "belgesel".to_string(),
-            quality: "HD".to_string(),
-            accent: "#e11d48".to_string(),
-            logo: None,
-            featured: false,
-            custom: false,
-            sources: vec![direct("https://b01c02nl.mediatriple.net/videoonlylive/mtkgeuihrlfwlive/broadcast_5c9e17cd59e8b.smil/playlist.m3u8", None)],
-        },
-    ]
+/// Public builds ship with zero pre-loaded broadcaster streams (100% BYO M3U / M3U8).
+pub fn default_channels() -> Vec<LiveChannel> {
+    Vec::new()
 }
 
 pub fn list_all_channels(db: &AppDb) -> Vec<LiveChannel> {
-    let mut all = curated_turkish_channels();
+    let mut all = default_channels();
     if let Ok(Some(raw)) = db.get("cc_livetv_custom_channels") {
         if let Ok(customs) = serde_json::from_str::<Vec<LiveChannel>>(&raw) {
             all.extend(customs);
@@ -787,76 +133,7 @@ async fn verify_hls_ok(client: &Client, url: &str, referer: Option<&str>) -> boo
     txt.contains("#EXTM3U") || txt.contains("#EXT-X-")
 }
 
-async fn resolve_single_source(client: &Client, src: &LiveSource) -> Option<(String, Option<String>)> {
-    match src.kind.as_str() {
-        "tmgrup" => {
-            let token_url = format!(
-                "https://securevideotoken.tmgrup.com.tr/webtv/secure?url={}",
-                urlencoding::encode(&src.url)
-            );
-            let mut req = client
-                .get(&token_url)
-                .header("User-Agent", LIVE_UA)
-                .timeout(Duration::from_secs(5));
-            if let Some(rf) = src.referer.as_deref() {
-                req = req.header("Referer", rf);
-            }
-            let resp = req.send().await.ok()?;
-            let val: Value = resp.json().await.ok()?;
-            let signed = val.get("Url").and_then(|v| v.as_str())?.trim().to_string();
-            if signed.starts_with("http") && verify_hls_ok(client, &signed, src.referer.as_deref()).await {
-                Some((signed, src.referer.clone()))
-            } else {
-                None
-            }
-        }
-        "page_m3u8" => {
-            let mut req = client
-                .get(&src.url)
-                .header("User-Agent", LIVE_UA)
-                .timeout(Duration::from_secs(6));
-            if let Some(rf) = src.referer.as_deref() {
-                req = req.header("Referer", rf);
-            }
-            let html = req.send().await.ok()?.text().await.ok()?;
-            let pat_l = src.pattern.as_deref().unwrap_or("").to_lowercase();
-            let mut candidates: Vec<String> = Vec::new();
-            for m in m3u8_url_regex().find_iter(&html) {
-                let cleaned = m
-                    .as_str()
-                    .replace("\\/", "/")
-                    .replace("&amp;", "&")
-                    .replace("live.duhnet.tv//", "live.duhnet.tv/");
-                if !candidates.contains(&cleaned) {
-                    candidates.push(cleaned);
-                }
-            }
-            // Prefer URLs matching channel keyword first
-            candidates.sort_by_key(|u| {
-                if !pat_l.is_empty() && u.to_lowercase().contains(&pat_l) {
-                    0
-                } else {
-                    1
-                }
-            });
-            for cand in candidates.into_iter().take(4) {
-                if verify_hls_ok(client, &cand, src.referer.as_deref()).await {
-                    return Some((cand, src.referer.clone()));
-                }
-            }
-            None
-        }
-        _ => {
-            if verify_hls_ok(client, &src.url, src.referer.as_deref()).await {
-                Some((src.url.clone(), src.referer.clone()))
-            } else {
-                None
-            }
-        }
-    }
-}
-
-/// Resolves the freshest working HLS stream for a LiveChannel by testing sources in priority order!
+/// Verifies and returns the best working user-supplied HTTP/HTTPS stream for a LiveChannel.
 pub async fn resolve_channel_stream(
     client: &Client,
     channel_id: &str,
@@ -864,27 +141,33 @@ pub async fn resolve_channel_stream(
 ) -> Result<ResolvedLiveStream, String> {
     let t0 = Instant::now();
     for (idx, src) in sources.iter().enumerate() {
-        if let Some((url, referer)) = resolve_single_source(client, src).await {
+        if !src.url.starts_with("http://") && !src.url.starts_with("https://") {
+            continue;
+        }
+        if verify_hls_ok(client, &src.url, src.referer.as_deref()).await {
             return Ok(ResolvedLiveStream {
                 channel_id: channel_id.to_string(),
-                url,
-                referer,
+                url: src.url.clone(),
+                referer: src.referer.clone(),
                 latency_ms: t0.elapsed().as_millis() as u64,
                 source_index: idx,
             });
         }
     }
-    // Last-chance direct return of first direct URL in case CDN blocks HEAD/GET probe but allows mpv
-    if let Some(first_direct) = sources.iter().find(|s| s.kind == "direct") {
+    // Last-chance direct return in case an HLS origin blocks probe GETs but allows mpv playback
+    if let Some(first_http) = sources
+        .iter()
+        .find(|s| s.url.starts_with("http://") || s.url.starts_with("https://"))
+    {
         return Ok(ResolvedLiveStream {
             channel_id: channel_id.to_string(),
-            url: first_direct.url.clone(),
-            referer: first_direct.referer.clone(),
+            url: first_http.url.clone(),
+            referer: first_http.referer.clone(),
             latency_ms: t0.elapsed().as_millis() as u64,
             source_index: 0,
         });
     }
-    Err("Bu kanal için aktif yayın akışı şu an alınamadı".to_string())
+    Err("Bu kanal için geçerli HTTP/HTTPS yayın bağlantısı bulunamadı".to_string())
 }
 
 fn attr_val(line: &str, key: &str) -> Option<String> {
@@ -896,7 +179,25 @@ fn attr_val(line: &str, key: &str) -> Option<String> {
     if val.is_empty() { None } else { Some(val.to_string()) }
 }
 
+fn map_group_category(group: Option<&str>) -> (&'static str, &'static str) {
+    let g = group.unwrap_or("").to_lowercase();
+    if g.contains("ulusal") || g.contains("national") || g.contains("general") || g.contains("genel") || g.contains("entertainment") {
+        ("ulusal", "#dc2626")
+    } else if g.contains("çocuk") || g.contains("cocuk") || g.contains("kids") || g.contains("cartoon") || g.contains("çizgi") || g.contains("cizgi") {
+        ("cocuk", "#f59e0b")
+    } else if g.contains("spor") || g.contains("sport") {
+        ("spor", "#0284c7")
+    } else if g.contains("haber") || g.contains("news") || g.contains("ekonomi") {
+        ("haber", "#b91c1c")
+    } else if g.contains("belgesel") || g.contains("doc") || g.contains("müzik") || g.contains("muzik") || g.contains("music") || g.contains("kültür") || g.contains("kultur") {
+        ("belgesel", "#7c3aed")
+    } else {
+        ("custom", "#dc1a28")
+    }
+}
+
 /// Parses an M3U / M3U8 playlist into clean LiveChannel entries (capped cleanly at 300 entries).
+/// Preserves `group-title`, `tvg-logo`, `tvg-id`, `tvg-quality`, and optional `http-referrer`.
 pub fn parse_m3u_playlist(content: &str) -> Vec<LiveChannel> {
     let mut out = Vec::new();
     let lines: Vec<&str> = content.lines().map(|l| l.trim()).collect();
@@ -905,6 +206,10 @@ pub fn parse_m3u_playlist(content: &str) -> Vec<LiveChannel> {
         let line = lines[i];
         if line.starts_with("#EXTINF") {
             let logo = attr_val(line, "tvg-logo");
+            let group = attr_val(line, "group-title");
+            let tvg_id = attr_val(line, "tvg-id");
+            let attr_quality = attr_val(line, "tvg-quality");
+            let mut referer = attr_val(line, "http-referrer");
             let name = line
                 .rsplit(',')
                 .next()
@@ -912,14 +217,20 @@ pub fn parse_m3u_playlist(content: &str) -> Vec<LiveChannel> {
                 .filter(|s| !s.is_empty())
                 .unwrap_or("Canlı Kanal")
                 .to_string();
+
             let mut stream_url = None;
             let mut j = i + 1;
-            while j < lines.len() && j <= i + 4 {
-                if lines[j].starts_with("http://") || lines[j].starts_with("https://") {
-                    stream_url = Some(lines[j].to_string());
+            while j < lines.len() && j <= i + 5 {
+                let l = lines[j];
+                if let Some(rest) = l.strip_prefix("#EXTVLCOPT:http-referrer=") {
+                    let r = rest.trim();
+                    if !r.is_empty() {
+                        referer = Some(r.to_string());
+                    }
+                } else if l.starts_with("http://") || l.starts_with("https://") {
+                    stream_url = Some(l.to_string());
                     break;
-                }
-                if lines[j].starts_with("#EXTINF") {
+                } else if l.starts_with("#EXTINF") {
                     break;
                 }
                 j += 1;
@@ -931,24 +242,37 @@ pub fn parse_m3u_playlist(content: &str) -> Vec<LiveChannel> {
                     .take(4)
                     .collect::<String>()
                     .to_uppercase();
-                let q = if name.contains("4K") || name.contains("2160") {
-                    "4K"
+                let q = if let Some(aq) = attr_quality {
+                    aq
+                } else if name.contains("4K") || name.contains("2160") {
+                    "4K".to_string()
+                } else if name.contains("2K") || name.contains("1440") {
+                    "2K".to_string()
                 } else if name.contains("1080") || name.contains("FHD") {
-                    "1080p"
+                    "1080p".to_string()
                 } else {
-                    "HD"
+                    "HD".to_string()
                 };
+                let (category, accent) = map_group_category(group.as_deref());
+                let epg_slug = tvg_id.as_ref().and_then(|tid| {
+                    if tid.ends_with("-yayin-akisi") {
+                        Some(tid.clone())
+                    } else {
+                        None
+                    }
+                });
                 out.push(LiveChannel {
                     id: format!("custom-{}", out.len() + 1),
                     name,
                     short_code: if code.is_empty() { "TV".to_string() } else { code },
-                    category: "custom".to_string(),
-                    quality: q.to_string(),
-                    accent: "#dc1a28".to_string(),
+                    category: category.to_string(),
+                    quality: q,
+                    accent: accent.to_string(),
                     logo,
                     featured: false,
                     custom: true,
-                    sources: vec![direct(&u, None)],
+                    epg_slug,
+                    sources: vec![direct(&u, referer.as_deref())],
                 });
                 i = j + 1;
                 continue;
@@ -992,7 +316,7 @@ pub async fn import_m3u_from_url_or_text(
     Ok(list_all_channels(db))
 }
 
-/* ---------------- LIVE TV EPG (YAYIN AKIŞI — ŞU AN YAYINDA & SONRAKİ) ---------------- */
+/* ---------------- OPTIONAL LIVE TV EPG (YAYIN AKIŞI — ŞU AN YAYINDA & SONRAKİ) ---------------- */
 
 fn now_unix_secs() -> u64 {
     SystemTime::now()
@@ -1049,7 +373,6 @@ pub fn parse_iso8601_unix(raw: &str) -> Option<(u64, String)> {
 
     let hm = format!("{:02}:{:02}", hour % 24, min);
     let rest = s.get(19..).unwrap_or("");
-    // Skip optional fractional seconds `.123`
     let tz_part = if let Some(after_dot) = rest.strip_prefix('.') {
         after_dot.trim_start_matches(|c: char| c.is_ascii_digit())
     } else {
@@ -1083,63 +406,16 @@ pub fn parse_iso8601_unix(raw: &str) -> Option<(u64, String)> {
     Some((utc_secs as u64, hm))
 }
 
-/// Maps curated Turkish channel IDs (and arbitrary custom M3U Turkish channel names) to tvyayinakisi.com slugs.
-pub fn channel_epg_slug(channel_id: &str, channel_name: &str) -> Option<String> {
-    let known = match channel_id {
-        "tr-atv" => Some("atv-yayin-akisi"),
-        "tr-trt1" => Some("trt-1-yayin-akisi"),
-        "tr-kanald" => Some("kanal-d-yayin-akisi"),
-        "tr-showtv" => Some("show-tv-yayin-akisi"),
-        "tr-now" => Some("now-yayin-akisi"),
-        "tr-startv" => Some("star-tv-yayin-akisi"),
-        "tr-tv8" => Some("tv-8-yayin-akisi"),
-        "tr-teve2" => Some("teve2-yayin-akisi"),
-        "tr-cnbce" => Some("cnbc-e-yayin-akisi"),
-        "tr-a2tv" => Some("a2-yayin-akisi"),
-        "tr-kanal7" => Some("kanal-7-yayin-akisi"),
-        "tr-beyaztv" => Some("beyaz-tv-yayin-akisi"),
-        "tr-360" => Some("360-yayin-akisi"),
-        "tr-trtavaz" => Some("trt-avaz-yayin-akisi"),
-        "tr-trtturk" => Some("trt-turk-yayin-akisi"),
-        "tr-cartoonnetwork" => Some("cartoon-network-yayin-akisi"),
-        "tr-trtcocuk" => Some("trt-cocuk-yayin-akisi"),
-        "tr-minikago" => Some("minika-go-yayin-akisi"),
-        "tr-minikacocuk" => Some("minika-cocuk-yayin-akisi"),
-        "tr-trtdiyanetcocuk" => Some("trt-diyanet-cocuk-yayin-akisi"),
-        "tr-trtspor" => Some("trt-spor-yayin-akisi"),
-        "tr-trtspor-yildiz" => Some("trt-spor-yildiz-yayin-akisi"),
-        "tr-aspor" => Some("a-spor-yayin-akisi"),
-        "tr-tv85" => Some("tv85-yayin-akisi"),
-        "tr-htspor" => Some("ht-spor-yayin-akisi"),
-        "tr-fbtv" => Some("fb-tv-yayin-akisi"),
-        "tr-trthaber" => Some("trt-haber-yayin-akisi"),
-        "tr-ntv" => Some("ntv-yayin-akisi"),
-        "tr-haberturk" => Some("haberturk-yayin-akisi"),
-        "tr-cnnturk" => Some("cnn-turk-yayin-akisi"),
-        "tr-ahaber" => Some("a-haber-yayin-akisi"),
-        "tr-haberglobal" => Some("haber-global-yayin-akisi"),
-        "tr-24tv" => Some("24-yayin-akisi"),
-        "tr-tgrthaber" => Some("tgrt-haber-yayin-akisi"),
-        "tr-ulketv" => Some("ulke-tv-yayin-akisi"),
-        "tr-apara" => Some("a-para-yayin-akisi"),
-        "tr-bloomberght" => Some("bloomberg-ht-yayin-akisi"),
-        "tr-flashhaber" => Some("flash-haber-yayin-akisi"),
-        "tr-halktv" => Some("halk-tv-yayin-akisi"),
-        "tr-ekoturk" => Some("ekoturk-yayin-akisi"),
-        "tr-trtworld" => Some("trt-world-yayin-akisi"),
-        "tr-trtbelgesel" => Some("trt-belgesel-yayin-akisi"),
-        "tr-trt2" => Some("trt-2-yayin-akisi"),
-        "tr-vavtv" => Some("vav-tv-yayin-akisi"),
-        "tr-trtmuzik" => Some("trt-muzik-yayin-akisi"),
-        "tr-powertv" => Some("power-tv-yayin-akisi"),
-        "tr-dreamturk" => Some("dream-turk-yayin-akisi"),
-        _ => None,
-    };
-    if let Some(s) = known {
-        return Some(s.to_string());
+/// Generic Turkish-aware EPG slug normalizer for user-imported M3U channels.
+/// Prefers an explicit `epg_slug` (from M3U `tvg-id`) when present.
+pub fn channel_epg_slug(channel_name: &str, explicit_slug: Option<&str>) -> Option<String> {
+    if let Some(s) = explicit_slug {
+        let clean = s.trim();
+        if !clean.is_empty() {
+            return Some(clean.to_string());
+        }
     }
 
-    // Automatic Turkish-aware slugifier for custom M3U channels (e.g. "Sözcü TV HD 1080p" -> "sozcu-tv-yayin-akisi")
     let mut norm = String::with_capacity(channel_name.len());
     for ch in channel_name.chars() {
         match ch {
@@ -1161,20 +437,10 @@ pub fn channel_epg_slug(channel_id: &str, channel_name: &str) -> Option<String> 
     if tokens.is_empty() {
         return None;
     }
-    let base = tokens.join("-");
-    match base.as_str() {
-        "atv" => Some("atv-yayin-akisi".to_string()),
-        "trt1" | "trt-1" => Some("trt-1-yayin-akisi".to_string()),
-        "tv8" | "tv-8" => Some("tv-8-yayin-akisi".to_string()),
-        "kanald" | "kanal-d" => Some("kanal-d-yayin-akisi".to_string()),
-        "show" | "showtv" | "show-tv" => Some("show-tv-yayin-akisi".to_string()),
-        "star" | "startv" | "star-tv" => Some("star-tv-yayin-akisi".to_string()),
-        "fox" | "now" | "nowtv" | "now-tv" => Some("now-yayin-akisi".to_string()),
-        _ => Some(format!("{base}-yayin-akisi")),
-    }
+    Some(format!("{}-yayin-akisi", tokens.join("-")))
 }
 
-/// Extracts Schema.org `BroadcastEvent` schedule slots from `tvyayinakisi.com/<slug>/` JSON-LD blocks.
+/// Extracts Schema.org `BroadcastEvent` schedule slots from JSON-LD blocks.
 pub fn parse_tvyayinakisi_jsonld(html: &str) -> Vec<EpgSlot> {
     let mut slots: Vec<EpgSlot> = Vec::new();
     for cap in jsonld_script_regex().captures_iter(html) {
@@ -1304,7 +570,7 @@ pub fn title_token_similarity(a: &str, b: &str) -> f32 {
     (matched as f32) / denom
 }
 
-/// Skips generic news/weather/sports bulletins so we never show an unrelated poster (falls back to channel logo instead).
+/// Skips generic news/weather/sports bulletins so we never show an unrelated poster.
 pub fn is_generic_tv_bulletin(title: &str, channel_name: &str) -> bool {
     let words = fold_tr_words(title);
     if words.is_empty() {
@@ -1316,7 +582,7 @@ pub fn is_generic_tv_bulletin(title: &str, channel_name: &str) -> bool {
         return true;
     }
     let exact_generic = [
-        "haber", "haberler", "ana haber", "haber merkezi", "gun ortasi", "atv gun ortasi",
+        "haber", "haberler", "ana haber", "haber merkezi", "gun ortasi",
         "kahvalti haberleri", "hava durumu", "spor manset", "spor ajansi", "spor bulteni",
         "spor haberleri", "piyasalar", "piyasa ekrani", "fokus", "gundem", "ajans bugun",
         "satir basi", "para gundem", "bulten", "ekonomi", "yayin akisi", "istiklal marsi",
@@ -1342,7 +608,7 @@ pub fn resize_imdb_image_url(url: &str) -> String {
     }
 }
 
-/// Resolves crisp official artwork (TVMaze -> IMDb Amazon CDN) for a live TV program with 14-day SQLite caching.
+/// Resolves official artwork (TVMaze -> IMDb Suggestion API) for a live program with 14-day SQLite caching.
 pub async fn resolve_program_artwork(
     client: &Client,
     db: &AppDb,
@@ -1363,7 +629,6 @@ pub async fn resolve_program_artwork(
         }
     }
 
-    // Tier 1: TVMaze single-search (exact Turkish titles like "Yaprak Dökümü", "Sefirin Kızı", "Kral Şakir", "Seksenler")
     let tvm_url = format!(
         "https://api.tvmaze.com/singlesearch/shows?q={}",
         urlencoding::encode(program_title.trim())
@@ -1392,7 +657,6 @@ pub async fn resolve_program_artwork(
         }
     }
 
-    // Tier 2: IMDb Suggestion API (Amazon CDN — covers Turkish daytime shows like Müge Anlı, Esra Erol'da, Gel Konuşalım, Gelinim Mutfakta, Çağla ile Yeni Bir Gün!)
     let imdb_q = words.join("_");
     let imdb_url = format!(
         "https://v3.sg.media-imdb.com/suggestion/x/{}.json",
@@ -1417,7 +681,6 @@ pub async fn resolve_program_artwork(
                     if id.starts_with("tt") && is_media_kind {
                         let sim = title_token_similarity(program_title, label);
                         let has_tr_cast = cast.chars().any(|c| matches!(c, 'ğ' | 'Ğ' | 'ş' | 'Ş' | 'ı' | 'İ' | 'ö' | 'Ö' | 'ü' | 'Ü' | 'ç' | 'Ç'));
-                        // Strict accuracy: require strong title overlap (>= 0.50), OR Turkish-cast TV series with >= 2 query words (handles official EN translations like "Sefirin Kızı" -> "The Ambassador's Daughter" without matching random shows!)
                         let ok_match = sim >= 0.50 || (qid == "tvSeries" && words.len() >= 2 && has_tr_cast && label.chars().count() <= 45);
                         if ok_match {
                             if let Some(u) = raw_img {
@@ -1484,13 +747,21 @@ async fn load_or_fetch_epg_page(
     Some(page)
 }
 
+fn lookup_explicit_epg_slug(db: &AppDb, channel_id: &str) -> Option<String> {
+    list_all_channels(db)
+        .into_iter()
+        .find(|c| c.id == channel_id)
+        .and_then(|c| c.epg_slug)
+}
+
 pub async fn fetch_channel_epg_now(
     client: &Client,
     db: &AppDb,
     channel_id: &str,
     channel_name: &str,
 ) -> Option<LiveEpgNow> {
-    let slug = channel_epg_slug(channel_id, channel_name)?;
+    let explicit = lookup_explicit_epg_slug(db, channel_id);
+    let slug = channel_epg_slug(channel_name, explicit.as_deref())?;
     let now = now_unix_secs();
     let page = load_or_fetch_epg_page(client, db, channel_id, &slug, now).await?;
     let mut epg = pick_epg_now(channel_id, &page.slots, now);
@@ -1506,16 +777,34 @@ pub async fn fetch_epg_batch(
     db: Arc<AppDb>,
     channels: Vec<(String, String)>,
 ) -> HashMap<String, LiveEpgNow> {
+    let slug_map: HashMap<String, String> = list_all_channels(&db)
+        .into_iter()
+        .filter_map(|c| c.epg_slug.map(|s| (c.id, s)))
+        .collect();
+    let slug_map = Arc::new(slug_map);
     let sem = Arc::new(Semaphore::new(6));
     let mut handles = Vec::with_capacity(channels.len());
     for (cid, cname) in channels.into_iter().take(48) {
         let cli = client.clone();
         let db_c = Arc::clone(&db);
         let sem_c = sem.clone();
+        let sm_c = Arc::clone(&slug_map);
         handles.push(tokio::spawn(async move {
             let _permit = sem_c.acquire().await.ok();
-            let res = fetch_channel_epg_now(&cli, &db_c, &cid, &cname).await;
-            (cid, res)
+            let explicit = sm_c.get(&cid).map(|s| s.as_str());
+            let Some(slug) = channel_epg_slug(&cname, explicit) else {
+                return (cid, None);
+            };
+            let now = now_unix_secs();
+            let Some(page) = load_or_fetch_epg_page(&cli, &db_c, &cid, &slug, now).await else {
+                return (cid, None);
+            };
+            let mut epg = pick_epg_now(&cid, &page.slots, now);
+            epg.channel_logo = page.channel_logo;
+            if let Some(ref cur) = epg.current {
+                epg.program_image = resolve_program_artwork(&cli, &db_c, &cur.title, &cname).await;
+            }
+            (cid, Some(epg))
         }));
     }
     let mut out = HashMap::new();
@@ -1532,29 +821,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_curated_turkish_catalog_prioritizes_atv() {
-        let list = curated_turkish_channels();
-        assert!(list.len() >= 40);
-        assert_eq!(list[0].id, "tr-atv");
-        assert_eq!(list[0].name, "ATV");
-        assert_eq!(list[0].sources[0].kind, "tmgrup");
-        assert!(list.iter().any(|c| c.id == "tr-trtcocuk" && c.category == "cocuk" && c.quality == "2K"));
-        assert!(list.iter().any(|c| c.id == "tr-minikago" && c.category == "cocuk"));
-        assert!(list.iter().any(|c| c.id == "tr-trt1" && c.quality == "2K"));
+    fn test_default_channels_is_clean_and_empty() {
+        assert!(default_channels().is_empty());
     }
 
     #[test]
     fn test_parse_m3u_playlist() {
         let sample = "#EXTM3U\n\
-            #EXTINF:-1 tvg-logo=\"https://img.test/atv.png\" group-title=\"Ulusal\",ATV HD 1080p\n\
-            https://example.com/atv/master.m3u8\n\
-            #EXTINF:-1 group-title=\"Spor\",TRT Spor 4K\n\
-            https://example.com/trtspor/master.m3u8\n";
+            #EXTINF:-1 tvg-id=\"ornek-kanal-yayin-akisi\" tvg-logo=\"https://img.example.test/ch1.png\" group-title=\"Ulusal\" http-referrer=\"https://example.test/\",Örnek Kanal 1080p\n\
+            https://stream.example.test/ch1/master.m3u8\n\
+            #EXTINF:-1 group-title=\"Spor\",Demo Sports 4K\n\
+            https://stream.example.test/sports/master.m3u8\n";
         let chans = parse_m3u_playlist(sample);
         assert_eq!(chans.len(), 2);
-        assert_eq!(chans[0].name, "ATV HD 1080p");
+        assert_eq!(chans[0].name, "Örnek Kanal 1080p");
+        assert_eq!(chans[0].category, "ulusal");
         assert_eq!(chans[0].quality, "1080p");
-        assert_eq!(chans[0].logo.as_deref(), Some("https://img.test/atv.png"));
+        assert_eq!(chans[0].epg_slug.as_deref(), Some("ornek-kanal-yayin-akisi"));
+        assert_eq!(chans[0].sources[0].referer.as_deref(), Some("https://example.test/"));
+        assert_eq!(chans[0].logo.as_deref(), Some("https://img.example.test/ch1.png"));
+        assert_eq!(chans[1].category, "spor");
         assert_eq!(chans[1].quality, "4K");
     }
 
@@ -1570,10 +856,14 @@ mod tests {
         assert_eq!(ts_end - ts_trt, 3 * 3600);
         assert_eq!(hm_end, "13:00");
 
-        assert_eq!(channel_epg_slug("tr-atv", "ATV").as_deref(), Some("atv-yayin-akisi"));
-        assert_eq!(channel_epg_slug("tr-trtspor-yildiz", "TRT Spor Yıldız").as_deref(), Some("trt-spor-yildiz-yayin-akisi"));
-        assert_eq!(channel_epg_slug("custom-1", "Sözcü TV HD 1080p").as_deref(), Some("sozcu-tv-yayin-akisi"));
-        assert_eq!(channel_epg_slug("custom-2", "beIN Sports 1 FHD").as_deref(), Some("bein-sports-1-yayin-akisi"));
+        assert_eq!(
+            channel_epg_slug("Örnek Kanal HD 1080p", None).as_deref(),
+            Some("ornek-kanal-yayin-akisi")
+        );
+        assert_eq!(
+            channel_epg_slug("Ignored Name", Some("explicit-slug-yayin-akisi")).as_deref(),
+            Some("explicit-slug-yayin-akisi")
+        );
     }
 
     #[test]
@@ -1592,8 +882,8 @@ mod tests {
                     "position": 1,
                     "item": {
                       "@type": "BroadcastEvent",
-                      "name": "Müge Anlı ile Tatlı Sert",
-                      "workPresented": { "@type": "CreativeWork", "name": "Müge Anlı ile Tatlı Sert", "genre": "Reality" },
+                      "name": "Sabah Kuşağı",
+                      "workPresented": { "@type": "CreativeWork", "name": "Sabah Kuşağı", "genre": "Talk Show" },
                       "startDate": "2026-12-31T10:00:00+03:00",
                       "endDate": "2026-12-31T13:00:00+03:00"
                     }
@@ -1603,8 +893,8 @@ mod tests {
                     "position": 2,
                     "item": {
                       "@type": "BroadcastEvent",
-                      "name": "Esra Erol&#039;da",
-                      "workPresented": { "@type": "CreativeWork", "name": "Esra Erol&#039;da", "genre": "Reality" },
+                      "name": "Öğle Program&#039;ı",
+                      "workPresented": { "@type": "CreativeWork", "name": "Öğle Program&#039;ı", "genre": "Culture" },
                       "startDate": "2026-12-31T13:00:00+03:00",
                       "endDate": "2026-12-31T16:00:00+03:00"
                     }
@@ -1618,36 +908,30 @@ mod tests {
         "#;
         let slots = parse_tvyayinakisi_jsonld(sample_html);
         assert_eq!(slots.len(), 2);
-        assert_eq!(slots[0].title, "Müge Anlı ile Tatlı Sert");
-        assert_eq!(slots[1].title, "Esra Erol'da");
+        assert_eq!(slots[0].title, "Sabah Kuşağı");
+        assert_eq!(slots[1].title, "Öğle Program'ı");
 
-        // At 11:15 TRT -> Müge Anlı is current, Esra Erol'da is next
         let (now_1115, _) = parse_iso8601_unix("2026-12-31T11:15:00+03:00").unwrap();
-        let epg = pick_epg_now("tr-atv", &slots, now_1115);
-        assert_eq!(epg.current.as_ref().unwrap().title, "Müge Anlı ile Tatlı Sert");
+        let epg = pick_epg_now("custom-1", &slots, now_1115);
+        assert_eq!(epg.current.as_ref().unwrap().title, "Sabah Kuşağı");
         assert_eq!(epg.current.as_ref().unwrap().start_hm, "10:00");
         assert_eq!(epg.current.as_ref().unwrap().end_hm, "13:00");
-        assert_eq!(epg.next.as_ref().unwrap().title, "Esra Erol'da");
+        assert_eq!(epg.next.as_ref().unwrap().title, "Öğle Program'ı");
 
-        // At 13:05 TRT -> automatically switches to Esra Erol'da
         let (now_1305, _) = parse_iso8601_unix("2026-12-31T13:05:00+03:00").unwrap();
-        let epg2 = pick_epg_now("tr-atv", &slots, now_1305);
-        assert_eq!(epg2.current.as_ref().unwrap().title, "Esra Erol'da");
+        let epg2 = pick_epg_now("custom-1", &slots, now_1305);
+        assert_eq!(epg2.current.as_ref().unwrap().title, "Öğle Program'ı");
         assert!(epg2.next.is_none());
     }
 
     #[test]
     fn test_program_artwork_filtering_and_similarity() {
-        assert!(is_generic_tv_bulletin("Spor Manşet", "TRT Spor"));
-        assert!(is_generic_tv_bulletin("Haber Merkezi", "NTV"));
-        assert!(is_generic_tv_bulletin("atv Gün Ortası", "ATV"));
-        assert!(is_generic_tv_bulletin("Halk Tv", "Halk TV"));
-        assert!(!is_generic_tv_bulletin("Müge Anlı ile Tatlı Sert", "ATV"));
-        assert!(!is_generic_tv_bulletin("Yaprak Dökümü", "Kanal D"));
-        assert!(!is_generic_tv_bulletin("Kral Şakir", "Cartoon Network"));
+        assert!(is_generic_tv_bulletin("Spor Manşet", "Demo Spor"));
+        assert!(is_generic_tv_bulletin("Haber Merkezi", "Demo Haber"));
+        assert!(is_generic_tv_bulletin("Gün Ortası", "Demo TV"));
+        assert!(!is_generic_tv_bulletin("Planet Earth", "Demo Belgesel"));
 
-        assert!(title_token_similarity("Müge Anlı ile Tatlı Sert", "Müge Anli ile Tatli Sert") >= 0.99);
-        assert!(title_token_similarity("Esra Erol'da", "Esra Erol'la") >= 0.50);
+        assert!(title_token_similarity("Sabah Kuşağı", "Sabah Kusagi") >= 0.99);
         assert_eq!(title_token_similarity("Spor Manşet", "30 Nights of Paranormal Activity"), 0.0);
 
         assert_eq!(

@@ -11,7 +11,7 @@
 <br>
 
 [![Download Windows Setup](https://img.shields.io/badge/⬇_DOWNLOAD_(Windows_Setup)-ZapCine--Setup.exe-dc1a28?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Setup.exe)
-[![Portable ZIP](https://img.shields.io/badge/📦_Portable_ZIP-v4.0.1-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
+[![Portable ZIP](https://img.shields.io/badge/📦_Portable_ZIP-v4.0.2-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
 [![All Releases](https://img.shields.io/badge/🏷️_Releases-All_Versions-10b981?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases)
 
 <br>
@@ -28,7 +28,7 @@
 
 **ZapCine** is a standalone, **local-first** 4K HDR desktop media center for Windows requiring **no mandatory account**, **no Node.js**, and **no external daemon**.
 
-It brings together an embedded hardware-accelerated `libmpv` video engine, a **pure-Rust P2P (`librqbit`) BitTorrent-to-HTTP streamer (zero Node.js)**, an independent catalog and metadata engine, an audio-synced **Subtitle Studio v4**, real-time GPU GLSL upscaling (**Anime4K / FSRCNNX / AMD CAS**), free-to-air Live TV with EPG & artwork, a zero-bundler Vanilla JS/CSS interface, and **Zero-Knowledge end-to-end encrypted vault sync**.
+It brings together an embedded hardware-accelerated `libmpv` video engine, a **pure-Rust P2P (`librqbit`) BitTorrent-to-HTTP streamer (zero Node.js)**, an independent catalog and metadata engine, an audio-synced **Subtitle Studio v4**, real-time GPU GLSL upscaling (**Anime4K / FSRCNNX / AMD CAS**), an optional **BYO M3U / M3U8 Live TV player module**, a zero-bundler Vanilla JS/CSS interface, and **Zero-Knowledge end-to-end encrypted vault sync**.
 
 ---
 
@@ -40,8 +40,8 @@ No compiler or extra runtime is required — `libmpv`, `FFmpeg`, and GPU GLSL sh
 2. Double-click `ZapCine-Setup.exe` and complete the setup wizard.
 3. Launch **ZapCine** and start immediately:
    - Drag and drop local 4K HDR `.mkv` / `.mp4` files or scan local/external media folders,
-   - Watch 49 official free-to-air Live TV channels with EPG schedules, program artwork & GPU upscaling,
    - Connect any standard HTTP+JSON `manifest.json` open media or subtitle addon locally,
+   - Optionally enable the **Live TV / M3U Player Module** in Settings to import your own legal `.m3u` / `.m3u8` playlists with PiP & GPU upscaling,
    - Optionally enable **Zero-Knowledge E2EE Vault Sync** in Settings to back up your addons, library, and preferences across PCs.
 
 > **Windows SmartScreen Notice:** Because ZapCine is an independent open-source release without a paid EV code-signing certificate, Windows may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**, and feel free to verify the download against `SHA256SUMS.txt` on the Release page.
@@ -56,8 +56,8 @@ No compiler or extra runtime is required — `libmpv`, `FFmpeg`, and GPU GLSL sh
 ### Discover — Mood Presets, Platform Catalogs & Smart Filters
 <img src="docs/images/tour-discover.jpg" width="900" alt="ZapCine Discover">
 
-### Live TV — 49 Official Free-to-Air Channels, Live EPG & Program Artwork
-<img src="docs/images/tour-livetv.jpg" width="900" alt="ZapCine Live TV and EPG">
+### Series & Movie Detail — HD Episode Stills, Ratings & Trailers
+<img src="docs/images/tour-detail.jpg" width="900" alt="ZapCine Detail Page and HD Episode Previews">
 
 ### ZapCine Account — Zero-Knowledge End-to-End Encrypted Cloud Vault
 <img src="docs/images/tour-vault.jpg" width="900" alt="ZapCine Zero-Knowledge Account Vault">
@@ -74,7 +74,7 @@ No compiler or extra runtime is required — `libmpv`, `FFmpeg`, and GPU GLSL sh
 | **Independent Catalog & Open Addons** | Built-in IMDb GraphQL + TVMaze schedules + optional TMDB API key. Install any standard HTTP+JSON `manifest.json` addon locally ([docs/ADDON_PROTOCOL.md](docs/ADDON_PROTOCOL.md)) with parallel Rust latency benchmarking. |
 | **Subtitle Studio v4 (Pure Rust)** | FFmpeg **audio-waveform VAD speech alignment**, piecewise commercial/act drift repair, 2-point FPS drift snapping (`25 ↔ 23.976`), 4K Remux/WEB-DL release scoring, zero-token sentence-stitched `EN → TR` translation, dual-subtitle mode, and optional Gemini/DeepL/SubDL API keys. |
 | **Zero-Knowledge Encrypted Vault Sync** | Works 100% locally in SQLite by default, or create a **ZapCine Account** protected by **Argon2id (64 MiB, 3 rounds) → HKDF-SHA256 → AES-256-GCM + Windows DPAPI** to sync addons, settings, library, progress, and Live TV favorites via a **private GitHub Secret Gist (\$0, serverless)**, a self-hosted **Cloudflare Workers Sync Server** ([sync-server/](sync-server/README.md)), or offline `.zcvault` files. |
-| **Live FTA TV & Custom M3U** | 49 official free-to-air Turkish broadcaster CDN streams (including 2K QHD TRT feeds), live EPG schedules with cached program artwork, favorites pinning, custom ordering, Turkish audio track preference, Picture-in-Picture (`Alt+P`), and custom `.m3u`/`.m3u8` import. |
+| **Optional Live TV / M3U Module** | Opt-in toggleable `.m3u` / `.m3u8` player module (disabled by default, zero pre-loaded broadcaster channels). Import your own legal playlists via URL or local file with favorites, custom ordering, Picture-in-Picture (`Alt+P`), and real-time GPU upscaling. |
 | **Local Disk, Trakt, Discord & Auto-Update** | Offline local/external drive 4K MKV scanner, two-way **Trakt.tv** scrobbling, **Discord Rich Presence** with live progress & artwork, LAN **Mobile QR Wi-Fi Remote**, **Watch Party**, **in-app GitHub Releases update checker**, and an optional one-time Stremio import bridge. |
 
 ---
@@ -148,7 +148,7 @@ Copy-Item target/release/zapcine.exe ../release/ZapCine.exe
 
 ZapCine is an open-source **media player, metadata browser, and local library organizer**.
 - This repository **does not host, index, distribute, or bundle any copyrighted movies, TV shows, or unauthorized third-party streaming addons**.
-- Built-in Live TV defaults exclusively to official free-to-air (FTA) public broadcaster streams.
+- ZapCine ships with **zero pre-loaded TV channels or broadcaster stream URLs**; the optional Live TV module only plays user-imported `.m3u` / `.m3u8` playlists.
 - Users are solely responsible for complying with all applicable copyright and local laws regarding any local files, M3U playlists, or third-party `manifest.json` addons they choose to connect.
 
 ---

@@ -525,8 +525,8 @@ const MODULES_LIST = [
   ['seekThumbnails', 'Oynatıcı', 'Netflix Kare Önizlemesi (Scrubbing)', 'İlerleme çubuğunda gezinirken o saniyedeki gerçek video karesini gösterir.'],
   ['autoPreloadNext', 'Oynatıcı', 'Sonraki Bölümü Arka Planda Ön-İndir (Opsiyonel)', 'Açıkken dizide %25 geçilince sonraki bölümü arka planda indirip 0 sn yüklemeyle hazırlar.'],
   ['discordRpc', 'Sistem', 'Discord Rich Presence', 'İzlediğin film/diziyi ve bölüm bilgisini canlı Discord profilinde gösterir.'],
-  ['liveTv', 'Sistem', 'Canlı TV / Uydu Yayınları Sekmesi', 'Sol menüde ATV, TRT, Kanal D, Show, NOW, Spor ve özel M3U canlı yayın sekmesini açar/kapatır.'],
-  ['closeToTray', 'Sistem', 'Kapatınca Sistem Tepsisine Küçült', 'Pencereyi kapattığında arka planda tek Crimson tepsi simgesinde bekler.'],
+  ['liveTv', 'Sistem', 'Canlı TV / M3U Oynatıcı Modülü (Opsiyonel)', 'Sol menüde kendi yasal .m3u / .m3u8 yayın listelerini oynatabileceğin opsiyonel Canlı TV sekmesini açar/kapatır.'],
+  ['closeToTray', 'Sistem', 'Kapatınca Sistem Tepsisine Küçült', 'Pencereyi kapattığında arka planda tek ZapCine tepsi simgesinde bekler.'],
   ['gamepadMode', 'Kontrol', 'Gamepad / Koltuk Modu (Xbox & PS5)', 'Oyun koluyla arayüzde gezinme ve oynatıcıyı yönetme.'],
   ['ambilight', 'Atmosfer', 'Dinamik Ortam Işığı (Ambilight)', 'Aktif içeriğin türüne göre üst kenarda hafif dinamik sinema ışığı.'],
   ['uiSounds', 'Atmosfer', 'Minimal Arayüz Sesleri (PS5)', 'Geçişlerde ve tıklamalarda ultra yumuşak WebAudio efektleri.'],
@@ -544,8 +544,8 @@ export async function openControlCenter(callbacks, activeTab = 'modules') {
   const card = showModal(`
     <div class="modal-head">
       <div style="display:flex;align-items:center;gap:10px">
-        <span style="font-size:19px;font-weight:900">Crimson Kontrol Merkezi</span>
-        <span class="sbadge q4k">v3.0 RUST</span>
+        <span style="font-size:19px;font-weight:900">ZapCine Kontrol Merkezi</span>
+        <span class="sbadge q4k">v4.0 RUST</span>
       </div>
       <button class="icon-btn" id="m-close">✕</button>
     </div>

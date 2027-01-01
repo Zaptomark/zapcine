@@ -1555,7 +1555,7 @@ export async function toggleLiveUpscalePopover() {
       </div>
       <div class="studio-panel-list" style="display:flex;flex-direction:column;gap:10px;padding:10px">
         <div>
-          <div style="font-size:10.5px;font-weight:800;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:6px">UYDU YAYINI İYİLEŞTİRMELERİ</div>
+          <div style="font-size:10.5px;font-weight:800;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:6px">CANLI YAYIN İYİLEŞTİRMELERİ</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             <button type="button" class="bento-tab ${state.config.liveTvDeband ? 'active' : ''}" id="ltv-opt-deband" style="padding:5px 10px;font-size:11.5px" title="Karanlık sahnelerdeki sıkıştırma piksellenmesini temizler">Deband (Blok Temizle)</button>
             <button type="button" class="bento-tab ${state.config.liveTvDeinterlace ? 'active' : ''}" id="ltv-opt-deint" style="padding:5px 10px;font-size:11.5px" title="Spor ve haber yayınlarındaki yatay taraklanma titremesini giderir">Deinterlace</button>

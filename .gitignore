@@ -17,11 +17,13 @@ src-tauri/bin/
 installer/*.zip
 *.lnk
 
-# User databases, caches, logs & secrets
+# User databases, caches, logs, private playlists & secrets
 *.db
 *.db-wal
 *.db-shm
 *.log
+*.m3u
+*.m3u8
 .env
 .env.*
 

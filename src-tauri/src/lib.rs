@@ -1299,7 +1299,7 @@ fn mpv_screenshot(state: State<'_, AppState>, title: String, include_subs: bool)
     state.mpv.take_screenshot(&title, include_subs)
 }
 
-/* ---------------- LIVE TV / SATELLITE BROADCAST ENGINE ---------------- */
+/* ---------------- OPTIONAL LIVE TV / M3U PLAYER ENGINE ---------------- */
 #[tauri::command]
 fn livetv_list_channels(state: State<'_, AppState>) -> Vec<LiveChannel> {
     livetv::list_all_channels(&state.db)

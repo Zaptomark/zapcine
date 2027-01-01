@@ -24,10 +24,12 @@ const MOOD_PRESETS = [
 
 const DEFAULT_PLATFORM_CATALOG_BASE = 'https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club';
 let calendarTab = 'all'; // all | released | upcoming | announced
-let liveTvCategory = 'all'; // all | fav | ulusal | spor | haber | belgesel | custom
+let liveTvCategory = 'all'; // all | fav | ulusal | cocuk | spor | haber | belgesel | custom
 let liveTvSearch = '';
 let liveTvM3uOpen = false;
 let liveTvCachedChannels = [];
+let liveTvLoadedOnce = false;
+let liveTvClearArmed = false;
 let liveTvEpgFetchedAt = 0;
 let liveTvEpgLoading = false;
 
@@ -949,12 +951,13 @@ export async function renderCalendar(callbacks) {
   });
 }
 
-/* ---------------- CANLI TV / UYDU YAYINLARI (TOGGLEABLE MODULE) ---------------- */
+/* ---------------- CANLI TV / M3U OYNATICI (OPTIONAL MODULE) ---------------- */
 export async function renderLiveTv(callbacks) {
   const el = document.getElementById('view-livetv');
   if (!el) return;
 
-  if (!liveTvCachedChannels.length) {
+  if (!liveTvLoadedOnce) {
+    liveTvLoadedOnce = true;
     try {
       liveTvCachedChannels = await api.livetvListChannels();
     } catch {
@@ -965,14 +968,14 @@ export async function renderLiveTv(callbacks) {
   const rawAll = Array.isArray(liveTvCachedChannels) ? liveTvCachedChannels : [];
   const all = sortLiveChannels(rawAll);
   const favSet = new Set(state.liveTvFavs || []);
-  const customCount = all.filter(c => c.custom).length;
+  const customCount = all.length;
   const q = liveTvSearch.trim().toLowerCase();
   const nowSec = Math.floor(Date.now() / 1000);
 
   // Trigger non-blocking background EPG refresh so channel cards show live currently airing programs!
   if (all.length && !liveTvEpgLoading && Date.now() - liveTvEpgFetchedAt > 90_000) {
     liveTvEpgLoading = true;
-    const pairs = all.slice(0, 48).map(c => [c.id, c.name]);
+    const pairs = all.slice(0, 50).map(c => [c.id, c.name]);
     api.livetvFetchEpgBatch(pairs).then(map => {
       liveTvEpgLoading = false;
       liveTvEpgFetchedAt = Date.now();
@@ -984,10 +987,23 @@ export async function renderLiveTv(callbacks) {
     }).catch(() => { liveTvEpgLoading = false; });
   }
 
+  const catCounts = {
+    fav: all.filter(c => favSet.has(c.id)).length,
+    ulusal: all.filter(c => c.category === 'ulusal').length,
+    cocuk: all.filter(c => c.category === 'cocuk').length,
+    spor: all.filter(c => c.category === 'spor').length,
+    haber: all.filter(c => c.category === 'haber').length,
+    belgesel: all.filter(c => c.category === 'belgesel').length,
+    custom: all.filter(c => c.category === 'custom').length,
+  };
+
+  if (liveTvCategory !== 'all' && !(catCounts[liveTvCategory] > 0)) {
+    liveTvCategory = 'all';
+  }
+
   const filtered = all.filter(ch => {
     if (liveTvCategory === 'fav' && !favSet.has(ch.id)) return false;
-    else if (liveTvCategory === 'custom' && !ch.custom) return false;
-    else if (!['all', 'fav', 'custom'].includes(liveTvCategory) && ch.category !== liveTvCategory) return false;
+    else if (!['all', 'fav'].includes(liveTvCategory) && ch.category !== liveTvCategory) return false;
     const epgTitle = state.liveTvEpg?.[ch.id]?.current?.title || '';
     if (q && !(`${ch.name} ${ch.short_code} ${ch.category} ${epgTitle}`).toLowerCase().includes(q)) return false;
     return true;
@@ -1002,27 +1018,40 @@ export async function renderLiveTv(callbacks) {
     custom: 'Özel M3U',
   };
 
+  const tabItems = [
+    ['all', `Tümü (${all.length})`],
+    ...(catCounts.fav > 0 ? [['fav', `Favoriler (${catCounts.fav})`]] : []),
+    ...(catCounts.ulusal > 0 ? [['ulusal', `Ulusal (${catCounts.ulusal})`]] : []),
+    ...(catCounts.cocuk > 0 ? [['cocuk', `Çocuk & Çizgi Film (${catCounts.cocuk})`]] : []),
+    ...(catCounts.spor > 0 ? [['spor', `Spor (${catCounts.spor})`]] : []),
+    ...(catCounts.haber > 0 ? [['haber', `Haber (${catCounts.haber})`]] : []),
+    ...(catCounts.belgesel > 0 ? [['belgesel', `Belgesel & Müzik (${catCounts.belgesel})`]] : []),
+    ...(catCounts.custom > 0 ? [['custom', `Özel M3U (${catCounts.custom})`]] : []),
+  ];
+
   el.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:12px">
       <div>
         <h1 style="font-size:24px;font-weight:800;display:flex;align-items:center;gap:10px">
-          <span>Canlı TV · Uydu Yayınları</span>
+          <span>Canlı TV · M3U Oynatıcı</span>
           <span class="livetv-live-pill"><span class="livetv-live-dot"></span>CANLI</span>
         </h1>
-        <div style="font-size:12.5px;color:var(--text-muted);margin-top:3px">Resmi şifresiz ulusal kanallar (anlık token çözücülü) ve kendi M3U yayın listelerin · PiP (Alt+P) destekli.</div>
+        <div style="font-size:12.5px;color:var(--text-muted);margin-top:3px">Kendi yasal .m3u / .m3u8 yayın listelerini içe aktar · Favoriler, EPG, Mini PiP (Alt+P) ve gerçek zamanlı GPU Upscaling destekli.</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input class="text-input" id="ltv-search" style="width:235px;height:34px;font-size:12.5px" value="${escHtml(liveTvSearch)}" placeholder="Kanal veya program ara..." />
-        <button class="btn btn-soft btn-sm" id="ltv-m3u-toggle">+ M3U Ekle</button>
-        ${customCount > 0 ? `<button class="btn btn-sm" id="ltv-m3u-clear" title="İçe aktarılan özel M3U kanallarını temizle">Özel M3U Sil (${customCount})</button>` : ''}
+        <input type="file" id="ltv-m3u-file" accept=".m3u,.m3u8,.txt" style="display:none" />
+        ${all.length > 0 ? `<input class="text-input" id="ltv-search" style="width:235px;height:34px;font-size:12.5px" value="${escHtml(liveTvSearch)}" placeholder="Kanal veya program ara..." />` : ''}
+        <button class="btn btn-soft btn-sm" id="ltv-m3u-file-btn">Dosyadan .m3u Seç</button>
+        <button class="btn btn-soft btn-sm" id="ltv-m3u-toggle">+ M3U URL / Metin</button>
+        ${customCount > 0 ? `<button class="btn btn-sm" id="ltv-m3u-clear" title="İçe aktarılan M3U listesini temizle">${liveTvClearArmed ? 'Onayla: Listeyi Sil' : `Listeyi Temizle (${customCount})`}</button>` : ''}
       </div>
     </div>
 
     ${liveTvM3uOpen ? `
       <div class="cc-row" style="margin-bottom:16px;flex-direction:column;align-items:stretch;gap:10px;border-color:var(--crimson-border)">
         <div class="cc-row-info">
-          <div class="cc-row-title">Kendi M3U / IPTV Listeni Ekle</div>
-          <div class="cc-row-desc">Yasal bir <b>.m3u / .m3u8</b> bağlantısını aşağıya yapıştır; Rust tüm kanalları ayrıştırıp "Özel M3U" sekmesine eklesin.</div>
+          <div class="cc-row-title">Kendi M3U / M3U8 Listeni İçe Aktar</div>
+          <div class="cc-row-desc">Yasal bir <b>.m3u / .m3u8</b> bağlantısını ya da ham <code>#EXTM3U</code> içeriğini yapıştır; Rust tüm kanalları ve <code>group-title</code> kategorilerini anında ayrıştırsın.</div>
         </div>
         <div style="display:flex;gap:8px">
           <input class="text-input" id="ltv-m3u-url" style="flex:1;height:36px;font-size:12.5px" placeholder="https://.../playlist.m3u veya ham #EXTM3U içeriği..." />
@@ -1032,22 +1061,28 @@ export async function renderLiveTv(callbacks) {
       </div>
     ` : ''}
 
-    <div class="bento-tabs" style="margin-bottom:18px;flex-wrap:wrap">
-      ${[
-        ['all', `Tümü (${all.length})`],
-        ['fav', `Favoriler (${all.filter(c => favSet.has(c.id)).length})`],
-        ['ulusal', `Ulusal (${all.filter(c => c.category === 'ulusal').length})`],
-        ['cocuk', `Çocuk & Çizgi Film (${all.filter(c => c.category === 'cocuk').length})`],
-        ['spor', `Spor (${all.filter(c => c.category === 'spor').length})`],
-        ['haber', `Haber (${all.filter(c => c.category === 'haber').length})`],
-        ['belgesel', `Belgesel & Müzik (${all.filter(c => c.category === 'belgesel').length})`],
-        ...(customCount > 0 ? [['custom', `Özel M3U (${customCount})`]] : []),
-      ].map(([k, lbl]) => `
-        <button class="bento-tab ${liveTvCategory === k ? 'active' : ''}" data-ltv-cat="${k}">${lbl}</button>
-      `).join('')}
-    </div>
+    ${all.length > 0 ? `
+      <div class="bento-tabs" style="margin-bottom:18px;flex-wrap:wrap">
+        ${tabItems.map(([k, lbl]) => `
+          <button class="bento-tab ${liveTvCategory === k ? 'active' : ''}" data-ltv-cat="${k}">${lbl}</button>
+        `).join('')}
+      </div>
+    ` : ''}
 
-    ${!filtered.length ? `
+    ${!all.length ? `
+      <div class="cc-row" style="padding:26px 22px;flex-direction:column;align-items:flex-start;gap:14px;border-color:var(--border)">
+        <div class="cc-row-info">
+          <div class="cc-row-title" style="font-size:16px">Henüz Canlı TV Listesi Eklenmedi</div>
+          <div class="cc-row-desc" style="margin-top:4px;line-height:1.55">
+            ZapCine dahili yayıncı akışı barındırmaz; kendi yasal <b>.m3u / .m3u8</b> yayın listeni URL veya bilgisayarındaki bir dosyadan ekleyerek favoriler, Mini PiP ve GPU GLSL Upscaling özellikleriyle izleyebilirsin.
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm" id="ltv-empty-file-btn">Bilgisayardan .m3u Seç</button>
+          <button class="btn btn-soft btn-sm" id="ltv-empty-url-btn">+ M3U URL / Metin Yapıştır</button>
+        </div>
+      </div>
+    ` : !filtered.length ? `
       <div class="cc-row"><div class="cc-row-info"><div class="cc-row-title">Bu kategoride kanal bulunamadı</div><div class="cc-row-desc">Aramayı temizleyebilir veya favori kanallarına yıldız ekleyebilirsin.</div></div></div>
     ` : `
       <div class="livetv-grid">
@@ -1109,6 +1144,34 @@ export async function renderLiveTv(callbacks) {
     `}
   `;
 
+  const fileInput = el.querySelector('#ltv-m3u-file');
+  const openFilePicker = () => fileInput?.click();
+  el.querySelector('#ltv-m3u-file-btn')?.addEventListener('click', openFilePicker);
+  el.querySelector('#ltv-empty-file-btn')?.addEventListener('click', openFilePicker);
+  el.querySelector('#ltv-empty-url-btn')?.addEventListener('click', () => {
+    liveTvM3uOpen = true;
+    renderLiveTv(callbacks);
+    el.querySelector('#ltv-m3u-url')?.focus();
+  });
+  fileInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    toast(`"${file.name}" içe aktarılıyor...`);
+    try {
+      const text = await file.text();
+      liveTvCachedChannels = await api.livetvImportM3u(text);
+      liveTvLoadedOnce = true;
+      liveTvM3uOpen = false;
+      liveTvClearArmed = false;
+      liveTvCategory = 'all';
+      liveTvEpgFetchedAt = 0;
+      toast(`${liveTvCachedChannels.length} kanal M3U dosyasından yüklendi!`);
+      renderLiveTv(callbacks);
+    } catch (err) {
+      toast(String(err), 4200);
+    }
+  });
+
   el.querySelector('#ltv-search')?.addEventListener('input', (e) => {
     liveTvSearch = e.target.value;
     renderLiveTv(callbacks);
@@ -1119,11 +1182,13 @@ export async function renderLiveTv(callbacks) {
     btn.onclick = () => {
       playUiSound('click');
       liveTvCategory = btn.dataset.ltvCat;
+      liveTvClearArmed = false;
       renderLiveTv(callbacks);
     };
   });
   el.querySelector('#ltv-m3u-toggle')?.addEventListener('click', () => {
     liveTvM3uOpen = !liveTvM3uOpen;
+    liveTvClearArmed = false;
     renderLiveTv(callbacks);
   });
   el.querySelector('#ltv-m3u-cancel')?.addEventListener('click', () => {
@@ -1132,22 +1197,33 @@ export async function renderLiveTv(callbacks) {
   });
   el.querySelector('#ltv-m3u-import')?.addEventListener('click', async () => {
     const val = el.querySelector('#ltv-m3u-url')?.value.trim();
-    if (!val) return toast('Lütfen bir M3U linki yapıştır');
+    if (!val) return toast('Lütfen bir M3U linki veya içeriği yapıştır');
     toast('M3U yayın listesi yükleniyor...');
     try {
       liveTvCachedChannels = await api.livetvImportM3u(val);
+      liveTvLoadedOnce = true;
       liveTvM3uOpen = false;
-      liveTvCategory = 'custom';
-      toast(`Özel M3U kanalları yüklendi!`);
+      liveTvClearArmed = false;
+      liveTvCategory = 'all';
+      liveTvEpgFetchedAt = 0;
+      toast(`${liveTvCachedChannels.length} kanal M3U listesinden yüklendi!`);
       renderLiveTv(callbacks);
     } catch (e) {
       toast(String(e), 4200);
     }
   });
   el.querySelector('#ltv-m3u-clear')?.addEventListener('click', async () => {
-    liveTvCachedChannels = await api.livetvClearCustom().catch(() => liveTvCachedChannels);
-    if (liveTvCategory === 'custom') liveTvCategory = 'all';
-    toast('Özel M3U listesi temizlendi');
+    if (!liveTvClearArmed) {
+      liveTvClearArmed = true;
+      renderLiveTv(callbacks);
+      toast('Silmek için "Onayla: Listeyi Sil" butonuna tekrar tıkla');
+      return;
+    }
+    liveTvClearArmed = false;
+    liveTvCachedChannels = await api.livetvClearCustom().catch(() => []);
+    liveTvLoadedOnce = true;
+    liveTvCategory = 'all';
+    toast('M3U kanal listesi temizlendi');
     renderLiveTv(callbacks);
   });
   el.querySelectorAll('[data-ltv-fav]').forEach(btn => {
@@ -1610,14 +1686,14 @@ export async function renderSettings(callbacks) {
         <button class="btn btn-sm" id="set-start-p2p">${health.localServerOnline ? '✓ Aktif' : '▶ P2P Motorunu Başlat'}</button>
       </div>
 
-      <!-- Live TV / Satellite Toggle -->
+      <!-- Optional Live TV / M3U Player Module Toggle -->
       <div class="cc-row" style="margin-bottom:14px">
         <div class="cc-row-info">
-          <div class="cc-row-title">Canlı TV / Uydu Yayınları Sekmesi</div>
-          <div class="cc-row-desc">Sol menüde ATV, TRT, Kanal D, Show TV, NOW, Spor ve özel M3U canlı yayın sekmesini gösterir. Kapatıldığında menüden tamamen gizlenir.</div>
+          <div class="cc-row-title">Canlı TV / M3U Oynatıcı Modülü (Opsiyonel)</div>
+          <div class="cc-row-desc">Sol menüde kendi yasal .m3u / .m3u8 yayın listelerini oynatabileceğin opsiyonel Canlı TV sekmesini açar (varsayılan kapalı, dahili kanal içermez).</div>
         </div>
         <label class="toggle-switch">
-          <input type="checkbox" id="set-livetv-toggle" ${state.config.liveTv !== false ? 'checked' : ''} />
+          <input type="checkbox" id="set-livetv-toggle" ${state.config.liveTv ? 'checked' : ''} />
           <span class="toggle-slider"></span>
         </label>
       </div>
@@ -1626,7 +1702,7 @@ export async function renderSettings(callbacks) {
       <div class="cc-row" style="margin-bottom:14px">
         <div class="cc-row-info">
           <div class="cc-row-title">Kapatınca Sistem Tepsisine Küçült & Pencere Hafızası</div>
-          <div class="cc-row-desc">× butonuna bastığında uygulamayı kapatmak yerine tek Crimson tepsi simgesine küçültür. Pencere boyutu/konumu her zaman otomatik hatırlanır.</div>
+          <div class="cc-row-desc">× butonuna bastığında uygulamayı kapatmak yerine tek ZapCine tepsi simgesine küçültür. Pencere boyutu/konumu her zaman otomatik hatırlanır.</div>
         </div>
         <label class="toggle-switch">
           <input type="checkbox" id="set-close-tray" ${state.config.closeToTray ? 'checked' : ''} />

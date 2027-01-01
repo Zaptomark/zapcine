@@ -60,7 +60,7 @@ function syncDiscordForRoute(route) {
     discover: ['Keşfet · ZapCine', `Film & dizi keşfediyor${wp}`],
     library: ['Kitaplık · ZapCine', `İzleme listesine göz atıyor${wp}`],
     calendar: ['Yayın Takvimi · ZapCine', `Yeni bölüm tarihlerini kontrol ediyor${wp}`],
-    livetv: ['Canlı TV · ZapCine', `Uydu kanallarına göz atıyor${wp}`],
+    livetv: ['Canlı TV · ZapCine', `Canlı yayın listesine göz atıyor${wp}`],
     search: ['Arama · ZapCine', `Katalogda arama yapıyor${wp}`],
     addons: ['ZapCine', 'Eklentileri yönetiyor'],
     settings: ['ZapCine', 'Ayarları özelleştiriyor'],

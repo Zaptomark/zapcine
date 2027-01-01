@@ -62,7 +62,7 @@ export const DEFAULT_CONFIG = {
   streamMaxSizeGb: 0,                        // 0 = unlimited, or 15 / 30 / 50
   preferredAudioLang: 'eng',                 // 'eng' | 'tur' | 'jpn' | 'orig' (preferred MKV audio track)
   hdmiPassthrough: false,                    // AC3/EAC3/DTS/TrueHD HDMI bitstream passthrough
-  liveTv: true,                              // Toggleable Live TV / Satellite tab in sidebar!
+  liveTv: false,                             // Optional BYO M3U/M3U8 Live TV Player module (default OFF; toggle in Settings!)
   liveTvShader: 'off',                       // Independent Live TV GLSL GPU upscaling shader
   liveTvAutoCartoonAnime4k: false,           // Auto-switch to Anime4K on Kids & Cartoon channels
   liveTvDeband: false,                       // Clean HLS/satellite dark-scene compression banding
@@ -128,7 +128,7 @@ export const state = {
   traktStatus: { connected: false, username: '', client_id: '' },
   watchQueue: [],     // Marathon Queue: [{ id, type, name, poster, imdbRating, year }]
   watchAlerts: [],    // 4K Quality Drop & New Episode Tracker: [{ id, type, name, poster, has4k, bestLabel, checkedAt }]
-  liveTvFavs: ['tr-atv'], // Favorite Live TV channel IDs (ATV pinned by default!)
+  liveTvFavs: [],         // Favorite Live TV channel IDs (persisted in SQLite)
   liveTvOrder: [],        // Custom channel order IDs (persisted in SQLite!)
   liveTvEpg: {},          // { [channelId]: { current, next, upcoming } } live TV program guide cache
   trTextCache: {},    // { [key]: turkishText }
@@ -266,7 +266,7 @@ export function applyThemePalette(palette) {
   if (ambi) ambi.classList.toggle('off', !state.config.ambilight);
   document.body.classList.toggle('cc-tv-mode', !!state.config.tvMode);
   const liveNav = document.getElementById('nav-livetv');
-  if (liveNav) liveNav.classList.toggle('hidden', state.config.liveTv === false);
+  if (liveNav) liveNav.classList.toggle('hidden', !state.config.liveTv);
 }
 
 export async function toggleWatchQueue(item) {
@@ -646,7 +646,7 @@ export async function loadPersistentState() {
     readJsonKey('cc_source_prefs', {}),
     readJsonKey('cc_watch_queue', []),
     readJsonKey('cc_watch_alerts', []),
-    readJsonKey('cc_livetv_favs', ['tr-atv']),
+    readJsonKey('cc_livetv_favs', []),
     readJsonKey('cc_livetv_order', []),
     readJsonKey('cc_profiles', [{ id: 'default', name: 'Ana Profil', color: '#dc1a28' }]),
     api.dbGet('cc_active_profile').catch(() => 'default'),
@@ -671,7 +671,7 @@ export async function loadPersistentState() {
   state.traktStatus = traktStatus || { connected: false, username: '', client_id: '' };
   state.watchQueue = Array.isArray(watchQueue) ? watchQueue : [];
   state.watchAlerts = Array.isArray(watchAlerts) ? watchAlerts : [];
-  state.liveTvFavs = Array.isArray(liveTvFavs) ? liveTvFavs : ['tr-atv'];
+  state.liveTvFavs = Array.isArray(liveTvFavs) ? liveTvFavs : [];
   state.liveTvOrder = Array.isArray(liveTvOrder) ? liveTvOrder : [];
   state.profiles = Array.isArray(profiles) && profiles.length ? profiles : [{ id: 'default', name: 'Ana Profil', color: '#dc1a28' }];
   state.activeProfileId = activeProf || 'default';

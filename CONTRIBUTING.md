@@ -24,5 +24,5 @@ Thank you for your interest in contributing to **ZapCine**!
 
 - **Zero Warnings & Passing Tests:** Ensure `cargo test --lib` passes with zero warnings before opening a PR.
 - **Keep Binaries Out of Git:** Never commit `.exe`, `.dll`, `.glsl`, `.db`, or `.cargo/config.toml` files.
-- **No Copyrighted or Unauthorized Sources:** PRs adding unauthorized third-party streaming addons, pirate relays, or copyrighted content will not be accepted. Built-in Live TV channels must be official free-to-air (FTA) broadcaster streams only.
+- **No Copyrighted or Unauthorized Sources:** PRs adding unauthorized third-party streaming addons, pirate relays, bundled TV channels, or broadcaster stream URLs will not be accepted. The optional Live TV module supports user-supplied `.m3u`/`.m3u8` playlists only.
 - **Security First:** Any changes touching `account.rs`, `sync-server/`, IPC commands, or external URL handling must preserve Zero-Knowledge E2EE, strict HTTPS enforcement, and input validation.
