@@ -11,7 +11,7 @@
 <br>
 
 [![Windows Kurulum İndir](https://img.shields.io/badge/⬇_İNDİR_(Windows_Setup)-ZapCine--Setup.exe-dc1a28?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Setup.exe)
-[![Taşınabilir Sürüm](https://img.shields.io/badge/📦_Taşınabilir_(Portable_ZIP)-v4.0.2-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
+[![Taşınabilir Sürüm](https://img.shields.io/badge/📦_Taşınabilir_(Portable_ZIP)-v4.0.3-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
 [![Tüm Sürümler](https://img.shields.io/badge/🏷️_Releases-Tüm_Sürümler-10b981?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases)
 
 <br>
@@ -72,7 +72,7 @@ Kod derlemeye veya ekstra araç yüklemeye **gerek yoktur**. `libmpv`, `FFmpeg` 
 | **Gerçek Zamanlı GPU GLSL Upscaling** | Hem film/dizide hem Canlı TV'de anlık geçişli **Anime4K** (`Mode A/B/C`, `HQ`), **FSRCNNX x2**, **AMD FidelityFX CAS**, **Deband**, **Deinterlace**, canlı renk profilleri ve çizgi film kanallarında otomatik Anime4K (`Ctrl+Shift+U`, istatistikler için `I`). |
 | **%100 Saf Rust P2P Motoru (`librqbit`)** | Node.js veya harici servis olmadan uygulama içine gömülü ardışık BitTorrent → HTTP `206 Partial Content` Range akış sunucusu (`127.0.0.1:11470`). Doğrudan HTTP bağlantıları ise anında açılır. |
 | **Bağımsız Katalog & Açık Eklentiler** | IMDb GraphQL + TVMaze yayın takvimi + opsiyonel TMDB API anahtarıyla tamamen bağımsız çalışır. Standart HTTP+JSON `manifest.json` protokolüne uyan tüm açık eklentileri ([docs/ADDON_PROTOCOL.md](docs/ADDON_PROTOCOL.md)) yerel olarak kurar ve Rust hız testi uygular. |
-| **Altyazı Stüdyosu v4 (Saf Rust)** | FFmpeg ses dalgasından **otomatik konuşma (VAD) senkronu**, parça parça (piecewise) reklam/sahne kayması onarımı, 2 noktalı FPS yakalama (`25 ↔ 23.976`), 4K Remux/WEB-DL eşleştirme, cümle birleştirmeli ücretsiz `EN → TR` çeviri, çift dil modu ve opsiyonel Gemini/DeepL/SubDL anahtarı. |
+| **Altyazı Stüdyosu v5 (Saf Rust)** | Modüler altyazı sağlayıcı eklentileri (**OpenSubtitles v3 + 64-bit Hash**, opsiyonel **Gestdown / Addic7ed API**, **SubSense** veya herhangi bir açık `manifest.json` altyazı eklentisi), çapraz kaynak kopya temizleyici, özet-korumalı **FFmpeg ses dalgası (VAD) senkronu**, otomatik hibrit özet yaması, perde bazlı kayma onarımı, 2 noktalı FPS yakalama ve 0-token cümle birleştirmeli `EN → TR` çeviri. |
 | **ZapCine Hesabı & Zero-Knowledge Şifreli Kasa** | Hesapsız %100 yerel çalışır; istersen **Argon2id (64 MiB) → HKDF-SHA256 → AES-256-GCM + Windows DPAPI** korumalı hesabını açıp eklentilerini, ayarlarını, kitaplığını ve favorilerini **ücretsiz gizli GitHub Gist**, kendi **Cloudflare Workers** sunucun ([sync-server/](sync-server/README.md)) veya çevrimdışı `.zcvault` dosyasıyla şifreli eşitleyebilirsin. |
 | **Opsiyonel Canlı TV / M3U Oynatıcı Modülü** | Ayarlardan açılıp kapatılabilen (varsayılan kapalı) dahili `.m3u` / `.m3u8` oynatıcı. Dahili yayıncı kanalı barındırmaz; kendi yasal M3U URL veya yerel dosyalarını favoriler, özel sıralama, Mini PiP (`Alt+P`) ve GPU Upscaling ile oynatır. |
 | **Yerel Disk, Trakt, Discord & Otomatik Güncelleme** | Harici/yerel disk 4K MKV tarayıcı, **Trakt.tv** iki yönlü otomatik scrobble, afiş ve canlı ilerleme çubuklu **Discord Rich Presence**, telefon için **Wi-Fi QR Kumanda**, **Watch Party**, **uygulama içi GitHub Releases güncelleme denetleyicisi** ve opsiyonel tek seferlik Stremio içe aktarma köprüsü. |

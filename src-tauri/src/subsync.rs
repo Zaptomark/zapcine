@@ -318,7 +318,20 @@ pub fn align_sub_to_reference(sub_cues: &[SubCue], ref_cues: &[SubCue]) -> Resul
     let (fine_lag, fine_corr, fine_z) = cross_correlate_best_lag(&ref_fine, &sub_fine, 75, 1);
 
     let final_offset = ((best_offset_coarse + fine_lag as f64 * fine_dt) * 100.0).round() / 100.0;
-    let confidence = ((fine_z.max(best_z) / 10.0).clamp(0.0, 1.0) * 100.0).round();
+    let peak_z = fine_z.max(best_z);
+    let confidence = ((peak_z / 10.0).clamp(0.0, 1.0) * 100.0).round();
+
+    // Confidence guard: never apply a random offset when reference correlation is noise
+    if peak_z < 2.2 && fine_corr < 0.14 {
+        return Ok(SyncResult {
+            offset_b: 0.0,
+            fps_scale_a: 1.0,
+            confidence,
+            method: "Rust Referans Ritim".to_string(),
+            elapsed_ms: t0.elapsed().as_millis() as u64,
+            detail: "Referans zayıf — orijinal zamanlama korundu (0.00s)".to_string(),
+        });
+    }
 
     Ok(SyncResult {
         offset_b: final_offset,
@@ -331,7 +344,7 @@ pub fn align_sub_to_reference(sub_cues: &[SubCue], ref_cues: &[SubCue]) -> Resul
             best_ratio_lbl,
             final_offset,
             (fine_corr * 100.0).max(0.0),
-            fine_z.max(best_z)
+            peak_z
         ),
     })
 }
@@ -750,9 +763,13 @@ pub async fn align_sub_to_stream_audio(
     })?;
 
     let t0 = Instant::now();
-    // Pick a dialogue-rich 180s window around current_sec (or starting at 60s to skip studio logos)
+    // Pick a dialogue-rich 165s window inside BOTH video and subtitle active dialogue
+    // (skips opening studio logos AND missing "Previously on..." recaps!)
+    let first_cue_t = sub_cues.first().map(|c| c.start * fps_scale).unwrap_or(0.0);
     let window_start = if current_sec > 75.0 {
         (current_sec - 45.0).max(0.0)
+    } else if first_cue_t > 35.0 && first_cue_t < 300.0 {
+        (first_cue_t + 8.0).max(45.0)
     } else {
         45.0
     };
@@ -815,20 +832,13 @@ pub async fn align_sub_to_stream_audio(
     let dt = 0.02; // 50 Hz
     let sub_grid = rasterize_cues(sub_cues, fps_scale, dt, vad.len(), window_start);
 
-    // Coarse search ±90s at 60ms steps (handles long CBS/HBO recaps!), then fine 20ms pass around peak
-    let max_lag = (90.0 / dt) as isize;
-    let (coarse_lag, _, _) = cross_correlate_best_lag(&vad, &sub_grid, max_lag, 3);
-
-    // Fine scan ±0.6s around coarse_lag at 20ms step
-    let mut best_lag = coarse_lag;
-    let mut best_corr = f64::NEG_INFINITY;
-    let mut vals = Vec::new();
+    // Overlap-weighted correlation prevents shrinking-overlap edge spikes (±88s hallucinations on missing recaps!)
     let n = vad.len().min(sub_grid.len()) as isize;
-    for lag in (coarse_lag - 30).max(-max_lag)..=(coarse_lag + 30).min(max_lag) {
+    let eval_lag = |lag: isize| -> (f64, f64) {
         let t_start = lag.max(0) as usize;
         let t_end = (n + lag).min(n).max(0) as usize;
         if t_end <= t_start + 50 {
-            continue;
+            return (f64::NEG_INFINITY, f64::NEG_INFINITY);
         }
         let mut dot = 0.0f64;
         let mut nt = 0.0f64;
@@ -840,12 +850,44 @@ pub async fn align_sub_to_stream_audio(
             nt += tv * tv;
             ns += sv * sv;
         }
-        let corr = dot / (nt * ns).sqrt().max(1e-6);
-        vals.push(corr);
-        if corr > best_corr {
-            best_corr = corr;
-            best_lag = lag;
+        let raw_corr = dot / (nt * ns).sqrt().max(1e-6);
+        let overlap_ratio = ((t_end - t_start) as f64 / (n.max(1) as f64)).clamp(0.1, 1.0);
+        let weighted = raw_corr * overlap_ratio.powf(0.65);
+        (weighted, raw_corr)
+    };
+
+    // Coarse search ±60s at 60ms steps (handles recaps without extreme edge overlap distortion)
+    let max_lag = (60.0 / dt) as isize;
+    let mut coarse_lag = 0isize;
+    let mut coarse_best = f64::NEG_INFINITY;
+    let mut lag = -max_lag;
+    while lag <= max_lag {
+        let (w_corr, _) = eval_lag(lag);
+        if w_corr > coarse_best {
+            coarse_best = w_corr;
+            coarse_lag = lag;
         }
+        lag += 3;
+    }
+
+    // Fine scan ±0.6s around coarse_lag at 20ms step
+    let mut best_lag = coarse_lag;
+    let mut best_weighted = f64::NEG_INFINITY;
+    let mut best_corr = f64::NEG_INFINITY;
+    for fl in (coarse_lag - 30).max(-max_lag)..=(coarse_lag + 30).min(max_lag) {
+        let (w_corr, raw_corr) = eval_lag(fl);
+        if w_corr > best_weighted {
+            best_weighted = w_corr;
+            best_corr = raw_corr;
+            best_lag = fl;
+        }
+    }
+
+    // Zero-lag stability guard: if 0.00s already aligns strongly with spoken voice, do NOT jump away!
+    let (zero_weighted, zero_raw) = eval_lag(0);
+    if zero_raw >= 0.20 && (best_weighted - zero_weighted) < 0.06 {
+        best_lag = 0;
+        best_corr = zero_raw;
     }
 
     let offset_b = ((best_lag as f64 * dt) * 100.0).round() / 100.0;
@@ -857,12 +899,20 @@ pub async fn align_sub_to_stream_audio(
         confidence: conf,
         method: "Rust 4K Ses (Audio-VAD)".to_string(),
         elapsed_ms: t0.elapsed().as_millis() as u64,
-        detail: format!(
-            "Ses dalgasından {:+.2}s hizalandı · Güven %{} ({:.1}s pencere)",
-            offset_b,
-            conf as i32,
-            vad.len() as f64 * dt
-        ),
+        detail: if best_lag == 0 {
+            format!(
+                "Altyazı zaten sesle uyumlu (0.00s korundu · Güven %{} · {:.1}s pencere)",
+                conf as i32,
+                vad.len() as f64 * dt
+            )
+        } else {
+            format!(
+                "Ses dalgasından {:+.2}s hizalandı · Güven %{} ({:.1}s pencere)",
+                offset_b,
+                conf as i32,
+                vad.len() as f64 * dt
+            )
+        },
     })
 }
 
@@ -1016,5 +1066,22 @@ mod tests {
         let act3_err = (res.adjusted_cues[act3_idx].start - ref_cues[act3_idx].start).abs();
         assert!(act1_err < 0.6, "Act 1 error too high: {act1_err}");
         assert!(act3_err < 0.6, "Act 3 error too high: {act3_err}");
+    }
+
+    #[test]
+    fn test_recap_missing_tr_sub_stays_at_zero_offset() {
+        // Episode where EN has a 54-second "Previously on..." recap, while human TR starts at 0:55 in perfect sync!
+        let ref_cues = make_dummy_cues(220, 1.0, 0.0);
+        let tr_cues: Vec<SubCue> = ref_cues
+            .iter()
+            .filter(|c| c.start >= 55.0)
+            .cloned()
+            .collect();
+        let res = align_sub_to_reference(&tr_cues, &ref_cues).expect("recap-missing alignment failed");
+        assert!(
+            res.offset_b.abs() < 0.15,
+            "TR sub missing opening recap should stay at ~0.00s, got {:+.2}s",
+            res.offset_b
+        );
     }
 }

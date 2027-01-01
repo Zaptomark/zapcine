@@ -1,2 +1,2 @@
-112ff31830d377461f9212a3094504c17f0f62cdce56cbf1ddc0eb5ae2ae5420  ZapCine-Setup.exe
-508dfc645b5b59fd5880f25ad7259aede875bbf91916f53e21e0b8a0a5f6ff2f  ZapCine-Windows-x64-Portable.zip
+7da452d38a2f0a84f96e3839a7a471c7812fe199ddcf6c0572282859a21c112d  ZapCine-Setup.exe
+9529c7f8c994dd6bc7407246161c8e4cbcc381d8a5a6463b7d69211d507246f6  ZapCine-Windows-x64-Portable.zip

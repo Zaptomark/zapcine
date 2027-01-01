@@ -50,6 +50,9 @@ export const DEFAULT_CONFIG = {
   subBgOpacity: 55,
   subSize: 100,
   subPos: 11,
+  subProvOpensubtitles: true,                // Core: OpenSubtitles v3 + 64-bit MovieHash
+  subProvSubtitledb: true,                   // Core: SubtitleDB
+  subProvGestdown: false,                    // Optional opt-in plugin: Gestdown / Addic7ed Official JSON API
   activeShader: 'off',
   // Stream Quality, Real-Debrid & Language Preferences (configurable in Settings!)
   streamDefaultQuality: 'all',               // 'all' | '4K' | '2K' | '1080p'

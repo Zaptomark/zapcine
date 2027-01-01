@@ -125,7 +125,7 @@ namespace CrimsonSetup
             };
             var sub = new Label
             {
-                Text = "Bağımsız Rust + Tauri v2 + 4K HDR libmpv Medya Merkezi · v4.0.2",
+                Text = "Bağımsız Rust + Tauri v2 + 4K HDR libmpv Medya Merkezi · v4.0.3",
                 Font = new Font("Segoe UI", 9f),
                 ForeColor = Color.FromArgb(156, 163, 175),
                 Location = new Point(28, 54),
@@ -298,7 +298,7 @@ namespace CrimsonSetup
                     using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ZapCine"))
                     {
                         key.SetValue("DisplayName", "ZapCine");
-                        key.SetValue("DisplayVersion", "4.0.2");
+                        key.SetValue("DisplayVersion", "4.0.3");
                         key.SetValue("Publisher", "Zaptomark");
                         key.SetValue("DisplayIcon", icoPath);
                         key.SetValue("InstallLocation", targetDir);

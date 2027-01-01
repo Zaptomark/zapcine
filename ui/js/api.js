@@ -69,10 +69,11 @@ export const api = {
   prefetch: (mediaType, id, includeStreams = false) =>
     invoke('stremio_prefetch', { mediaType, id, includeStreams }).catch(() => {}),
 
-  // Subtitle Studio v4 (4K Hash, Rust SubSync, Lookahead Batch Translate, IntroDB & Airing)
+  // Subtitle Studio v5 (4K Hash, Modular Providers, Rust SubSync, Lookahead Batch Translate, IntroDB & Airing)
   subsComputeHash: (url = null) => invoke('subs_compute_hash', { url }),
-  subsSearch: (mediaType, imdbId, season, episode, streamName, movieHash = null, movieBytesize = null) =>
-    invoke('subs_search', { mediaType, imdbId, season, episode, streamName, movieHash, movieBytesize }),
+  subsSearch: (mediaType, imdbId, season, episode, streamName, movieHash = null, movieBytesize = null, titleHint = null, providers = null) =>
+    invoke('subs_search', { mediaType, imdbId, season, episode, streamName, titleHint, movieHash, movieBytesize, providers }),
+  subsClearCache: () => invoke('subs_clear_cache'),
   subsSyncReference: (subCues, refUrl, cleanSdh = true) =>
     invoke('subs_sync_reference', { subCues, refUrl, cleanSdh }),
   subsSyncPiecewise: (subCues, refUrl = null, refCues = null, cleanSdh = true, patchRecap = true, titleHint = null) =>

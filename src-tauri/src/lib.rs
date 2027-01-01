@@ -38,7 +38,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use stremio::{AddonBenchmark, ParsedStream, StreamChunkPayload, StreamProbeResult, StremioSession, TurboCache};
 use subsync::{MovieHashInfo, SyncResult};
-use subtitles::{SubCue, SubtitleEntry};
+use subtitles::{SubCue, SubtitleEntry, SubtitleProviderPrefs};
 use trailers::{TrailerEngine, TrailerStreamInfo};
 use tauri::{
     menu::{Menu, MenuItem},
@@ -244,9 +244,24 @@ async fn stremio_save_addons(state: State<'_, AppState>, addons: Value) -> Resul
     let serialized = serde_json::to_string(&addons).map_err(|e| e.to_string())?;
     state.db.set("stremio_addons", &serialized)?;
     state.cache.clear_health();
+    subtitles::clear_subtitle_search_cache();
     if let Some(raw) = state.db.get("stremio_auth")? {
         if let Ok(sess) = serde_json::from_str::<StremioSession>(&raw) {
-            let _ = stremio::set_addons(&state.http, &sess.auth_key, addons).await;
+            // Never push localhost-only personal bridges to remote Stremio cloud
+            let remote_only = match addons {
+                Value::Array(arr) => Value::Array(
+                    arr.into_iter()
+                        .filter(|a| {
+                            !a.get("transportUrl")
+                                .and_then(|v| v.as_str())
+                                .map(|u| u.starts_with("http://127.0.0.1") || u.starts_with("http://localhost"))
+                                .unwrap_or(false)
+                        })
+                        .collect(),
+                ),
+                other => other,
+            };
+            let _ = stremio::set_addons(&state.http, &sess.auth_key, remote_only).await;
         }
     }
     Ok(true)
@@ -960,26 +975,48 @@ async fn subs_search(
     season: Option<u32>,
     episode: Option<u32>,
     stream_name: String,
+    title_hint: Option<String>,
     movie_hash: Option<String>,
     movie_bytesize: Option<u64>,
+    providers: Option<SubtitleProviderPrefs>,
 ) -> Result<Vec<SubtitleEntry>, String> {
     let user_addons = load_active_addons(&state.db);
     let subdl_key = state.db.get("cc_subdl_key").ok().flatten();
     let oscom_key = state.db.get("cc_oscom_key").ok().flatten();
+    let eff_providers = providers.unwrap_or_else(|| {
+        if let Ok(Some(raw)) = state.db.get("cc_config") {
+            if let Ok(cfg) = serde_json::from_str::<Value>(&raw) {
+                return SubtitleProviderPrefs {
+                    opensubtitles: cfg.get("subProvOpensubtitles").and_then(|v| v.as_bool()).unwrap_or(true),
+                    subtitledb: cfg.get("subProvSubtitledb").and_then(|v| v.as_bool()).unwrap_or(true),
+                    gestdown: cfg.get("subProvGestdown").and_then(|v| v.as_bool()).unwrap_or(false),
+                };
+            }
+        }
+        SubtitleProviderPrefs::default()
+    });
     Ok(subtitles::search_all_subtitles(
         &state.http,
+        Arc::clone(&state.db),
         &media_type,
         &imdb_id,
         season,
         episode,
         &stream_name,
+        title_hint.as_deref(),
         &user_addons,
         movie_hash.as_deref(),
         movie_bytesize,
         subdl_key.as_deref(),
         oscom_key.as_deref(),
+        &eff_providers,
     )
     .await)
+}
+
+#[tauri::command]
+fn subs_clear_cache() {
+    subtitles::clear_subtitle_search_cache();
 }
 
 #[tauri::command]
@@ -2313,6 +2350,7 @@ pub fn run() {
             wp_status,
             subs_compute_hash,
             subs_search,
+            subs_clear_cache,
             subs_sync_reference,
             subs_sync_piecewise,
             subs_extract_mkv,

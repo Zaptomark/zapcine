@@ -103,6 +103,45 @@ export function resetSubStudio() {
   subStudio.lastRenderedKey = '';
 }
 
+function currentProviderPrefs() {
+  return {
+    opensubtitles: state.config.subProvOpensubtitles !== false,
+    subtitledb: state.config.subProvSubtitledb !== false,
+    gestdown: !!state.config.subProvGestdown,
+  };
+}
+
+function pickBestRefEn(excludeUrl = null) {
+  return subStudio.entries.find(e => e.lang === 'en' && e.hash_match && e.url !== excludeUrl)
+    || subStudio.entries.find(e => e.lang === 'en' && e.score >= 58 && e.url !== excludeUrl)
+    || subStudio.entries.find(e => e.lang === 'en' && e.url !== excludeUrl);
+}
+
+export async function refreshSubStudioSources() {
+  if (!subStudio.currentImdbId) return;
+  await api.subsClearCache().catch(() => {});
+  toast('Altyazı kaynakları yenileniyor...');
+  try {
+    const list = await api.subsSearch(
+      subStudio.currentMediaType,
+      subStudio.currentImdbId,
+      subStudio.currentSeason,
+      subStudio.currentEpisode,
+      subStudio.currentStreamName || '',
+      subStudio.movieHash?.hash || null,
+      subStudio.movieHash?.byte_size || null,
+      subStudio.currentTitle || null,
+      currentProviderPrefs(),
+    );
+    subStudio.entries = Array.isArray(list) ? list : [];
+    const trC = subStudio.entries.filter(e => e.lang === 'tr').length;
+    toast(`${trC} Türkçe · ${subStudio.entries.length} toplam altyazı bulundu`);
+    if (subStudio.open) renderSubStudioPanel();
+  } catch (e) {
+    toast('Altyazı araması başarısız: ' + e);
+  }
+}
+
 export async function initSubStudioForStream({
   mediaType,
   imdbId,
@@ -153,23 +192,25 @@ export async function initSubStudioForStream({
       streamName || '',
       subStudio.movieHash?.hash || null,
       subStudio.movieHash?.byte_size || null,
+      title || null,
+      currentProviderPrefs(),
     );
     subStudio.entries = Array.isArray(list) ? list : [];
 
-    // Phase 2 & 3: Smart 4K Auto-Load + Automatic Rust Rhythm Sync!
+    // Phase 2 & 3: Smart 4K Auto-Load + Automatic Rust Piecewise Sync & Hybrid Recap Patcher!
     if (state.config.autoTrSub) {
       const bestTr = subStudio.entries.find(e => e.lang === 'tr');
-      const refEn = subStudio.entries.find(e => e.lang === 'en' && e.hash_match)
-        || subStudio.entries.find(e => e.lang === 'en' && e.score >= 76);
+      const refEn = pickBestRefEn(bestTr?.url);
 
       if (bestTr) {
         const ok = await loadSubtitleEntry(bestTr, false, { keepOffset: hadSavedSync });
         if (ok) {
-          if (bestTr.hash_match) {
+          const firstTrStart = subStudio.primaryCues.length ? subStudio.primaryCues[0].start : 0;
+          if (bestTr.hash_match && firstTrStart < 18) {
             subStudio.syncNote = `🎯 %100 Dosya Hash Eşleşti (${subStudio.movieHash?.elapsed_ms ?? 80}ms)`;
             toast('🎯 %100 Hash eşleşmeli Türkçe altyazı yüklendi!');
-          } else if (!hadSavedSync && refEn) {
-            // AUTO-SYNC in <15 ms against hash/release-matched EN reference!
+          } else if (refEn && (!hadSavedSync || firstTrStart >= 18)) {
+            // AUTO-SYNC in <20 ms against EN reference + auto-patch missing opening recap!
             runReferenceAutoSync(refEn.url, true);
           } else if (hadSavedSync) {
             subStudio.syncNote = `💾 Kayıtlı senkron geri yüklendi (${subStudio.offset >= 0 ? '+' : ''}${subStudio.offset.toFixed(2)}s)`;
@@ -405,14 +446,13 @@ export async function runSmartAutoSync() {
     toast('Önce bir Türkçe altyazı seç');
     return;
   }
-  // Prefer Mod A (<15 ms pure Rust rhythm alignment) whenever a hash-matched OR release-matched EN reference exists!
-  const refEn = subStudio.entries.find(e => e.lang === 'en' && e.hash_match && e.url !== subStudio.activeEntry?.url)
-    || subStudio.entries.find(e => e.lang === 'en' && e.score >= 76 && e.url !== subStudio.activeEntry?.url);
+  // Prefer Mod A (<20 ms pure Rust piecewise alignment + auto recap patcher) whenever an EN reference exists!
+  const refEn = pickBestRefEn(subStudio.activeEntry?.url);
   if (refEn) {
     const ok = await runReferenceAutoSync(refEn.url, false);
     if (ok) return;
   }
-  // Otherwise use Mod B (4K Audio-VAD straight from the stream's spoken voices!)
+  // Otherwise use Mod B (overlap-weighted 4K Audio-VAD straight from the stream's spoken voices!)
   await runAudioVadAutoSync();
 }
 
@@ -762,6 +802,9 @@ export function renderSubStudioPanel() {
         </div>
       </div>
       <div style="display:flex;gap:5px;align-items:center">
+        <button class="icon-btn" style="width:28px;height:28px" id="st-refresh-sources" title="Altyazı Kaynaklarını Yenile">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
         ${subStudio.primaryCues.length ? `
           <button class="icon-btn" style="width:28px;height:28px" id="st-export-srt" title="Aktif Altyazıyı .srt Olarak Kaydet">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -794,7 +837,10 @@ export function renderSubStudioPanel() {
         const curT = subStudio.getCurrentTime();
         const recapGap = subStudio.activeEntry?.lang === 'tr' && firstVidStart - curT > 20 && enCount > 0;
         return recapGap
-          ? `<div style="font-size:11px;color:#fbbf24;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.34);border-radius:8px;padding:6px 8px;line-height:1.4">Bu TR dosyasının ilk repliği <b>${Math.floor(firstVidStart / 60)}:${String(Math.floor(firstVidStart % 60)).padStart(2, '0')}</b>'da başlıyor (özet sahnesi eksik). Tam bölüm için <b>EN → TR</b> butonuna bas.</div>`
+          ? `<div style="font-size:11px;color:#fbbf24;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.34);border-radius:8px;padding:6px 8px;line-height:1.4;display:flex;flex-direction:column;gap:6px">
+              <span>Bu TR dosyasının ilk repliği <b>${Math.floor(firstVidStart / 60)}:${String(Math.floor(firstVidStart % 60)).padStart(2, '0')}</b>'da başlıyor (özet sahnesi eksik olabilir).</span>
+              <button type="button" class="btn btn-sm" style="height:24px;font-size:10.5px;border-color:rgba(245,158,11,0.45);color:#fde68a" id="st-patch-recap-btn">Eksik Özeti Otomatik Türkçe Yamala &amp; Hizala</button>
+            </div>`
           : '';
       })()}
 
@@ -938,6 +984,8 @@ export function renderSubStudioPanel() {
   `;
 
   panel.querySelector('#st-close').onclick = () => { subStudio.open = false; panel.classList.add('hidden'); };
+  panel.querySelector('#st-refresh-sources')?.addEventListener('click', refreshSubStudioSources);
+  panel.querySelector('#st-patch-recap-btn')?.addEventListener('click', runSmartAutoSync);
   panel.querySelector('#st-export-srt')?.addEventListener('click', exportActiveSubAsSrt);
   panel.querySelectorAll('[data-mkv-tr]').forEach(btn => {
     btn.onclick = (e) => {

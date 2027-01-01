@@ -4,7 +4,7 @@ use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
-use std::sync::{OnceLock, RwLock};
+use std::sync::{Arc, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -275,23 +275,94 @@ fn score_subtitle_for_stream(
     (score.clamp(32, 98), tags, warning)
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubtitleProviderPrefs {
+    #[serde(default = "default_true_pref")]
+    pub opensubtitles: bool,
+    #[serde(default = "default_true_pref")]
+    pub subtitledb: bool,
+    #[serde(default)]
+    pub gestdown: bool,
+}
+
+fn default_true_pref() -> bool {
+    true
+}
+
+impl Default for SubtitleProviderPrefs {
+    fn default() -> Self {
+        Self {
+            opensubtitles: true,
+            subtitledb: true,
+            gestdown: false,
+        }
+    }
+}
+
+pub fn clear_subtitle_search_cache() {
+    if let Ok(mut map) = sub_search_cache().write() {
+        map.clear();
+    }
+}
+
+/// Extracts a canonical OpenSubtitles numeric file ID from any mirror URL (subs5.strem.io, dl.opensubtitles.org, wyzie, opensubtitles-pro).
+pub fn canonical_sub_url_key(url: &str) -> String {
+    for marker in ["/file/", "/id/"] {
+        if let Some(pos) = url.rfind(marker) {
+            let tail = &url[pos + marker.len()..];
+            let digits: String = tail.chars().take_while(|c| c.is_ascii_digit()).collect();
+            if digits.len() >= 5 {
+                return format!("osfile:{digits}");
+            }
+        }
+    }
+    url.to_string()
+}
+
+/// Normalizes a release filename to catch cross-provider duplicates (e.g. OpenSubtitles PRO vs V3 vs SubSense).
+pub fn normalize_release_dedupe_key(lang: &str, name: &str) -> Option<String> {
+    let cleaned: String = name
+        .to_lowercase()
+        .replace(".srt", "")
+        .replace(".vtt", "")
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+    if cleaned.len() >= 18
+        && !cleaned.starts_with("opensubtitles")
+        && !cleaned.starts_with("subtitledb")
+        && !cleaned.starts_with("subsense")
+    {
+        Some(format!("{lang}:{cleaned}"))
+    } else {
+        None
+    }
+}
+
 pub async fn search_all_subtitles(
     client: &Client,
+    db: Arc<crate::db::AppDb>,
     media_type: &str,
     imdb_id: &str,
     season: Option<u32>,
     episode: Option<u32>,
     stream_name: &str,
+    title_hint: Option<&str>,
     user_addons: &[Value],
     movie_hash: Option<&str>,
     movie_bytesize: Option<u64>,
     subdl_key: Option<&str>,
     oscom_key: Option<&str>,
+    providers: &SubtitleProviderPrefs,
 ) -> Vec<SubtitleEntry> {
     let clean_imdb = imdb_id.split(':').next().unwrap_or(imdb_id).to_string();
     let cache_key = format!(
-        "{media_type}:{clean_imdb}:{season:?}:{episode:?}:{}",
-        movie_hash.unwrap_or("")
+        "{media_type}:{clean_imdb}:{season:?}:{episode:?}:{}:os{}:sdb{}:gd{}:a{}",
+        movie_hash.unwrap_or(""),
+        providers.opensubtitles as u8,
+        providers.subtitledb as u8,
+        providers.gestdown as u8,
+        user_addons.len(),
     );
 
     if let Ok(map) = sub_search_cache().read() {
@@ -324,61 +395,63 @@ pub async fn search_all_subtitles(
     let mtype = if season.is_some() && episode.is_some() { "series" } else { media_type }.to_string();
     let st_name = stream_name.to_string();
 
-    let (tx, mut rx) = tokio::sync::mpsc::channel::<Vec<SubtitleEntry>>(20);
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<Vec<SubtitleEntry>>(24);
 
     // 0. TIER 1: Exact 64-bit OpenSubtitles moviehash search (TR + EN!)
-    if let (Some(hash), Some(size)) = (movie_hash, movie_bytesize) {
-        for lang_code in ["tur", "eng"] {
-            let cli = client.clone();
-            let h = hash.to_string();
-            let sn = st_name.clone();
-            let tx_h = tx.clone();
-            tokio::spawn(async move {
-                let mut out = Vec::new();
-                let url = format!("https://rest.opensubtitles.org/search/moviebytesize-{size}/moviehash-{h}/sublanguageid-{lang_code}");
-                if let Ok(r) = cli
-                    .get(&url)
-                    .header("X-User-Agent", "TemporaryUserAgent")
-                    .header("User-Agent", "TemporaryUserAgent")
-                    .timeout(Duration::from_millis(4200))
-                    .send()
-                    .await
-                {
-                    if let Ok(Value::Array(arr)) = r.json::<Value>().await {
-                        for (i, s) in arr.into_iter().take(12).enumerate() {
-                            let Some(fid) = s.get("IDSubtitleFile").and_then(|v| v.as_str()) else { continue };
-                            let dl_url = format!("https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/{fid}");
-                            let lang = normalize_lang(s.get("SubLanguageID").and_then(|v| v.as_str()).unwrap_or(lang_code));
-                            let name = s
-                                .get("MovieReleaseName")
-                                .or_else(|| s.get("SubFileName"))
-                                .and_then(|v| v.as_str())
-                                .map(|x| x.to_string())
-                                .unwrap_or_else(|| format!("OpenSubtitles Hash · {} #{}", lang.to_uppercase(), i + 1));
-                            let matched_by = s.get("MatchedBy").and_then(|v| v.as_str()).unwrap_or("");
-                            let is_exact = matched_by.eq_ignore_ascii_case("moviehash") || true;
-                            let (score, tags, warning) = score_subtitle_for_stream(&name, "", &sn, 62, is_exact);
-                            out.push(SubtitleEntry {
-                                id: format!("oshash-{fid}"),
-                                url: dl_url,
-                                lang,
-                                name,
-                                provider: "OPENSUBTITLES HASH".to_string(),
-                                score,
-                                tags,
-                                hash_match: is_exact,
-                                warning,
-                            });
+    if providers.opensubtitles {
+        if let (Some(hash), Some(size)) = (movie_hash, movie_bytesize) {
+            for lang_code in ["tur", "eng"] {
+                let cli = client.clone();
+                let h = hash.to_string();
+                let sn = st_name.clone();
+                let tx_h = tx.clone();
+                tokio::spawn(async move {
+                    let mut out = Vec::new();
+                    let url = format!("https://rest.opensubtitles.org/search/moviebytesize-{size}/moviehash-{h}/sublanguageid-{lang_code}");
+                    if let Ok(r) = cli
+                        .get(&url)
+                        .header("X-User-Agent", "TemporaryUserAgent")
+                        .header("User-Agent", "TemporaryUserAgent")
+                        .timeout(Duration::from_millis(4200))
+                        .send()
+                        .await
+                    {
+                        if let Ok(Value::Array(arr)) = r.json::<Value>().await {
+                            for (i, s) in arr.into_iter().take(12).enumerate() {
+                                let Some(fid) = s.get("IDSubtitleFile").and_then(|v| v.as_str()) else { continue };
+                                let dl_url = format!("https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/{fid}");
+                                let lang = normalize_lang(s.get("SubLanguageID").and_then(|v| v.as_str()).unwrap_or(lang_code));
+                                let name = s
+                                    .get("MovieReleaseName")
+                                    .or_else(|| s.get("SubFileName"))
+                                    .and_then(|v| v.as_str())
+                                    .map(|x| x.to_string())
+                                    .unwrap_or_else(|| format!("OpenSubtitles Hash · {} #{}", lang.to_uppercase(), i + 1));
+                                let matched_by = s.get("MatchedBy").and_then(|v| v.as_str()).unwrap_or("");
+                                let is_exact = matched_by.eq_ignore_ascii_case("moviehash") || true;
+                                let (score, tags, warning) = score_subtitle_for_stream(&name, "", &sn, 62, is_exact);
+                                out.push(SubtitleEntry {
+                                    id: format!("oshash-{fid}"),
+                                    url: dl_url,
+                                    lang,
+                                    name,
+                                    provider: "OPENSUBTITLES HASH".to_string(),
+                                    score,
+                                    tags,
+                                    hash_match: is_exact,
+                                    warning,
+                                });
+                            }
                         }
                     }
-                }
-                let _ = tx_h.send(out).await;
-            });
+                    let _ = tx_h.send(out).await;
+                });
+            }
         }
     }
 
     // 1. OpenSubtitles v3 (with videoHash & videoSize hints when available!)
-    {
+    if providers.opensubtitles {
         let c1 = client.clone();
         let extra = match (movie_hash, movie_bytesize) {
             (Some(h), Some(sz)) => format!("/videoHash={h}&videoSize={sz}"),
@@ -389,12 +462,23 @@ pub async fn search_all_subtitles(
         let tx1 = tx.clone();
         tokio::spawn(async move {
             let mut out = Vec::new();
-            if let Ok(r) = c1.get(&url1).timeout(Duration::from_millis(4200)).send().await {
+            let mut tr_n = 0usize;
+            let mut en_n = 0usize;
+            if let Ok(r) = c1.get(&url1).timeout(Duration::from_millis(4500)).send().await {
                 if let Ok(val) = r.json::<Value>().await {
                     if let Some(arr) = val.get("subtitles").and_then(|v| v.as_array()) {
-                        for (i, s) in arr.iter().take(40).enumerate() {
+                        for (i, s) in arr.iter().enumerate() {
                             let Some(u) = s.get("url").and_then(|v| v.as_str()) else { continue };
                             let lang = normalize_lang(s.get("lang").and_then(|v| v.as_str()).unwrap_or("und"));
+                            if lang == "tr" {
+                                if tr_n >= 24 { continue; }
+                                tr_n += 1;
+                            } else if lang == "en" {
+                                if en_n >= 20 { continue; }
+                                en_n += 1;
+                            } else {
+                                continue;
+                            }
                             let name = s
                                 .get("movieReleaseName")
                                 .or_else(|| s.get("subtitleFileName"))
@@ -424,73 +508,86 @@ pub async fn search_all_subtitles(
     }
 
     // 2. OpenSubtitles REST IMDb search (TR + EN dedicated)
-    for lang_code in ["tur", "eng"] {
-        let cli = client.clone();
-        let num = numeric.clone();
-        let sn = st_name.clone();
-        let tx_r = tx.clone();
-        tokio::spawn(async move {
-            let mut out = Vec::new();
-            let path = match (season, episode) {
-                (Some(s), Some(e)) => format!("episode-{e}/imdbid-{num}/season-{s}/sublanguageid-{lang_code}"),
-                _ => format!("imdbid-{num}/sublanguageid-{lang_code}"),
-            };
-            let url = format!("https://rest.opensubtitles.org/search/{path}");
-            if let Ok(r) = cli
-                .get(&url)
-                .header("X-User-Agent", "TemporaryUserAgent")
-                .header("User-Agent", "TemporaryUserAgent")
-                .timeout(Duration::from_millis(4500))
-                .send()
-                .await
-            {
-                if let Ok(Value::Array(arr)) = r.json::<Value>().await {
-                    for (i, s) in arr.into_iter().take(20).enumerate() {
-                        let Some(fid) = s.get("IDSubtitleFile").and_then(|v| v.as_str()) else { continue };
-                        let dl_url = format!("https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/{fid}");
-                        let lang = normalize_lang(s.get("SubLanguageID").and_then(|v| v.as_str()).unwrap_or(lang_code));
-                        let name = s
-                            .get("MovieReleaseName")
-                            .or_else(|| s.get("SubFileName"))
-                            .and_then(|v| v.as_str())
-                            .map(|x| x.to_string())
-                            .unwrap_or_else(|| format!("OpenSubtitles · {} #{}", lang.to_uppercase(), i + 1));
-                        let dl_cnt = s.get("SubDownloadsCnt").and_then(|v| v.as_str()).and_then(|x| x.parse::<i32>().ok()).unwrap_or(0);
-                        let bonus = if dl_cnt > 250 { 3 } else if dl_cnt > 50 { 1 } else { 0 };
-                        let (mut score, tags, warning) = score_subtitle_for_stream(&name, "", &sn, 57, false);
-                        score = (score + bonus).min(98);
-                        out.push(SubtitleEntry {
-                            id: format!("osrest-{fid}"),
-                            url: dl_url,
-                            lang,
-                            name,
-                            provider: "OPENSUBTITLES REST".to_string(),
-                            score,
-                            tags,
-                            hash_match: false,
-                            warning,
-                        });
+    if providers.opensubtitles {
+        for lang_code in ["tur", "eng"] {
+            let cli = client.clone();
+            let num = numeric.clone();
+            let sn = st_name.clone();
+            let tx_r = tx.clone();
+            tokio::spawn(async move {
+                let mut out = Vec::new();
+                let path = match (season, episode) {
+                    (Some(s), Some(e)) => format!("episode-{e}/imdbid-{num}/season-{s}/sublanguageid-{lang_code}"),
+                    _ => format!("imdbid-{num}/sublanguageid-{lang_code}"),
+                };
+                let url = format!("https://rest.opensubtitles.org/search/{path}");
+                if let Ok(r) = cli
+                    .get(&url)
+                    .header("X-User-Agent", "TemporaryUserAgent")
+                    .header("User-Agent", "TemporaryUserAgent")
+                    .timeout(Duration::from_millis(4500))
+                    .send()
+                    .await
+                {
+                    if let Ok(Value::Array(arr)) = r.json::<Value>().await {
+                        for (i, s) in arr.into_iter().take(20).enumerate() {
+                            let Some(fid) = s.get("IDSubtitleFile").and_then(|v| v.as_str()) else { continue };
+                            let dl_url = format!("https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/{fid}");
+                            let lang = normalize_lang(s.get("SubLanguageID").and_then(|v| v.as_str()).unwrap_or(lang_code));
+                            let name = s
+                                .get("MovieReleaseName")
+                                .or_else(|| s.get("SubFileName"))
+                                .and_then(|v| v.as_str())
+                                .map(|x| x.to_string())
+                                .unwrap_or_else(|| format!("OpenSubtitles · {} #{}", lang.to_uppercase(), i + 1));
+                            let dl_cnt = s.get("SubDownloadsCnt").and_then(|v| v.as_str()).and_then(|x| x.parse::<i32>().ok()).unwrap_or(0);
+                            let bonus = if dl_cnt > 250 { 3 } else if dl_cnt > 50 { 1 } else { 0 };
+                            let (mut score, tags, warning) = score_subtitle_for_stream(&name, "", &sn, 57, false);
+                            score = (score + bonus).min(98);
+                            out.push(SubtitleEntry {
+                                id: format!("osrest-{fid}"),
+                                url: dl_url,
+                                lang,
+                                name,
+                                provider: "OPENSUBTITLES REST".to_string(),
+                                score,
+                                tags,
+                                hash_match: false,
+                                warning,
+                            });
+                        }
                     }
                 }
-            }
-            let _ = tx_r.send(out).await;
-        });
+                let _ = tx_r.send(out).await;
+            });
+        }
     }
 
     // 3. SubtitleDB
-    {
+    if providers.subtitledb {
         let c4 = client.clone();
         let url4 = format!("https://api.thesubtitledb.org/integrations/stremio/subtitles/{mtype}/{enc_id}.json");
         let sn4 = st_name.clone();
         let tx4 = tx.clone();
         tokio::spawn(async move {
             let mut out = Vec::new();
+            let mut tr_n = 0usize;
+            let mut en_n = 0usize;
             if let Ok(r) = c4.get(&url4).timeout(Duration::from_millis(4200)).send().await {
                 if let Ok(val) = r.json::<Value>().await {
                     if let Some(arr) = val.get("subtitles").and_then(|v| v.as_array()) {
-                        for (i, s) in arr.iter().take(25).enumerate() {
+                        for (i, s) in arr.iter().enumerate() {
                             let Some(u) = s.get("url").and_then(|v| v.as_str()) else { continue };
                             let lang = normalize_lang(s.get("lang").and_then(|v| v.as_str()).unwrap_or("und"));
+                            if lang == "tr" {
+                                if tr_n >= 20 { continue; }
+                                tr_n += 1;
+                            } else if lang == "en" {
+                                if en_n >= 15 { continue; }
+                                en_n += 1;
+                            } else {
+                                continue;
+                            }
                             let name = s
                                 .get("title")
                                 .or_else(|| s.get("subtitleFileName"))
@@ -517,7 +614,122 @@ pub async fn search_all_subtitles(
         });
     }
 
-    // 4. User's installed Stremio subtitle addons (TurkceAltyazi.Org, SonsuzAnime, SubHero, OpenSubtitles PRO...)
+    // 3B. Optional Gestdown / Addic7ed Official Public JSON API (TV series opt-in provider!)
+    if providers.gestdown {
+        if let (Some(s_num), Some(e_num)) = (season, episode) {
+            let show_title_clean = title_hint
+                .unwrap_or("")
+                .split('—')
+                .next()
+                .unwrap_or("")
+                .split('(')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if !show_title_clean.is_empty() {
+                let cached_gd = db.cache_get(&format!("gestdown_show:{clean_imdb}")).map(|(v, _)| v);
+                let db_gd = Arc::clone(&db);
+                let gd_cache_key = format!("gestdown_show:{clean_imdb}");
+                let cli = client.clone();
+                let sn = st_name.clone();
+                let tx_gd = tx.clone();
+                let title_q = show_title_clean.clone();
+                tokio::spawn(async move {
+                    let mut out = Vec::new();
+                    let show_id = if let Some(cid) = cached_gd.filter(|x| !x.is_empty() && x != "__NONE__") {
+                        Some(cid)
+                    } else {
+                        let s_url = format!("https://api.gestdown.info/shows/search/{}", urlencoding::encode(&title_q));
+                        let found_id = if let Ok(r) = cli
+                            .get(&s_url)
+                            .header("User-Agent", "ZapCine/4.0")
+                            .timeout(Duration::from_millis(3800))
+                            .send()
+                            .await
+                        {
+                            if let Ok(val) = r.json::<Value>().await {
+                                let t_low = title_q.to_lowercase();
+                                val.get("shows").and_then(|v| v.as_array()).and_then(|arr| {
+                                    arr.iter()
+                                        .filter(|sh| {
+                                            let n = sh.get("name").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+                                            let base = n.split('(').next().unwrap_or("").trim();
+                                            base == t_low || n.starts_with(&t_low)
+                                        })
+                                        .max_by_key(|sh| {
+                                            let seasons_ok = sh
+                                                .get("seasons")
+                                                .and_then(|v| v.as_array())
+                                                .map(|a| a.iter().any(|x| x.as_u64() == Some(s_num as u64)))
+                                                .unwrap_or(false) as i32;
+                                            let nb = sh.get("nbSeasons").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
+                                            seasons_ok * 100 + nb
+                                        })
+                                        .and_then(|sh| sh.get("id").and_then(|v| v.as_str()).map(|x| x.to_string()))
+                                })
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        };
+                        if let Some(ref fid) = found_id {
+                            db_gd.cache_set(&gd_cache_key, fid, 86_400 * 30);
+                        }
+                        found_id
+                    };
+
+                    if let Some(sid) = show_id {
+                        for (gd_lang, norm_lang) in [("Turkish", "tr"), ("English", "en")] {
+                            let ep_url = format!("https://api.gestdown.info/subtitles/get/{sid}/{s_num}/{e_num}/{gd_lang}");
+                            if let Ok(r) = cli
+                                .get(&ep_url)
+                                .header("User-Agent", "ZapCine/4.0")
+                                .timeout(Duration::from_millis(3800))
+                                .send()
+                                .await
+                            {
+                                if let Ok(val) = r.json::<Value>().await {
+                                    if let Some(arr) = val.get("matchingSubtitles").and_then(|v| v.as_array()) {
+                                        for (i, sub) in arr.iter().take(12).enumerate() {
+                                            let Some(dl_uri) = sub.get("downloadUri").and_then(|v| v.as_str()) else { continue };
+                                            let dl_url = if dl_uri.starts_with("http") {
+                                                dl_uri.to_string()
+                                            } else {
+                                                format!("https://api.gestdown.info{dl_uri}")
+                                            };
+                                            let ver = sub.get("version").and_then(|v| v.as_str()).unwrap_or("WEB-DL");
+                                            let hi = sub.get("hearingImpaired").and_then(|v| v.as_bool()).unwrap_or(false);
+                                            let name = format!(
+                                                "{title_q} S{s_num:02}E{e_num:02} · {ver}{}",
+                                                if hi { " (SDH)" } else { "" }
+                                            );
+                                            let (score, tags, warning) = score_subtitle_for_stream(&name, ver, &sn, 60, false);
+                                            out.push(SubtitleEntry {
+                                                id: format!("gd-{norm_lang}-{i}-{}", sub.get("subtitleId").and_then(|v| v.as_str()).unwrap_or("")),
+                                                url: dl_url,
+                                                lang: norm_lang.to_string(),
+                                                name,
+                                                provider: "GESTDOWN".to_string(),
+                                                score,
+                                                tags,
+                                                hash_match: false,
+                                                warning,
+                                            });
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let _ = tx_gd.send(out).await;
+                });
+            }
+        }
+    }
+
+    // 4. User's installed open HTTP+JSON subtitle addons (SubSense, OpenSubtitles PRO, local/community bridges...)
     let mut seen_bases = HashSet::new();
     for addon in user_addons {
         let Some(transport) = addon.get("transportUrl").and_then(|v| v.as_str()) else { continue };
@@ -545,30 +757,53 @@ pub async fn search_all_subtitles(
         let addon_name = addon
             .pointer("/manifest/name")
             .and_then(|v| v.as_str())
-            .unwrap_or("STREMIO ADDON")
+            .unwrap_or("SUBTITLE ADDON")
             .to_uppercase();
         let cli = client.clone();
+        // Keep raw colons for Stremio addons that expect /series/tt123:2:15.json, which also works on SubSense & local bridges
         let url = format!("{base}/subtitles/{mtype}/{enc_id}.json");
         let sn = st_name.clone();
         let tx_a = tx.clone();
         tokio::spawn(async move {
             let mut out = Vec::new();
-            if let Ok(r) = cli.get(&url).timeout(Duration::from_millis(4000)).send().await {
+            let mut tr_n = 0usize;
+            let mut en_n = 0usize;
+            if let Ok(r) = cli
+                .get(&url)
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                .timeout(Duration::from_millis(5500))
+                .send()
+                .await
+            {
                 if let Ok(val) = r.json::<Value>().await {
                     if let Some(arr) = val.get("subtitles").and_then(|v| v.as_array()) {
-                        for (i, s) in arr.iter().take(20).enumerate() {
+                        for (i, s) in arr.iter().enumerate() {
                             let Some(u) = s.get("url").and_then(|v| v.as_str()) else { continue };
+                            if u.contains("invalid-addon-config") || u.contains("error-subtitle") {
+                                continue;
+                            }
                             let lang = normalize_lang(s.get("lang").and_then(|v| v.as_str()).unwrap_or("und"));
+                            if lang == "tr" {
+                                if tr_n >= 28 { continue; }
+                                tr_n += 1;
+                            } else if lang == "en" {
+                                if en_n >= 18 { continue; }
+                                en_n += 1;
+                            } else {
+                                continue;
+                            }
                             let name = s
                                 .get("title")
                                 .or_else(|| s.get("movieReleaseName"))
                                 .or_else(|| s.get("subtitleFileName"))
                                 .and_then(|v| v.as_str())
-                                .map(|x| x.to_string())
+                                .map(|x| x.trim().to_string())
+                                .filter(|x| !x.is_empty())
                                 .unwrap_or_else(|| format!("{addon_name} · {} #{}", lang.to_uppercase(), i + 1));
-                            let (score, tags, warning) = score_subtitle_for_stream(&name, "", &sn, 58, false);
+                            let base_score = if u.starts_with("http://127.0.0.1") { 61 } else { 58 };
+                            let (score, tags, warning) = score_subtitle_for_stream(&name, "", &sn, base_score, false);
                             out.push(SubtitleEntry {
-                                id: format!("addon-{addon_name}-{i}"),
+                                id: format!("addon-{addon_name}-{lang}-{i}"),
                                 url: u.to_string(),
                                 lang,
                                 name,
@@ -701,20 +936,21 @@ pub async fn search_all_subtitles(
     drop(tx);
 
     let mut seen_urls = HashMap::<String, usize>::new();
+    let mut seen_names = HashMap::<String, usize>::new();
     let mut merged: Vec<SubtitleEntry> = Vec::new();
-    let deadline = tokio::time::sleep(Duration::from_millis(4800));
+    let deadline = tokio::time::sleep(Duration::from_millis(5800));
     tokio::pin!(deadline);
 
-    let canonical_sub_key = |u: &str| -> String {
-        // Deduplicate identical OpenSubtitles files served by both OpenSubtitles PRO and v3 (e.g. .../file/1961567631)
-        if let Some(pos) = u.rfind("/file/") {
-            let tail = &u[pos + 6..];
-            let digits: String = tail.chars().take_while(|c| c.is_ascii_digit()).collect();
-            if digits.len() >= 5 {
-                return format!("osfile:{digits}");
-            }
+    let url_priority = |item: &SubtitleEntry| -> i32 {
+        let mut p = if item.hash_match { 100 } else { 0 };
+        if item.url.starts_with("http://127.0.0.1") {
+            p += 35;
+        } else if item.url.contains("subs5.strem.io") || item.url.contains("api.gestdown.info") {
+            p += 25;
+        } else if item.url.contains("dl.opensubtitles.org") || item.url.contains("dl.subdl.com") {
+            p += 15;
         }
-        u.to_string()
+        p + (item.score / 10)
     };
 
     loop {
@@ -724,16 +960,27 @@ pub async fn search_all_subtitles(
                 match maybe {
                     Some(list) => {
                         for item in list {
-                            let dedupe_key = canonical_sub_key(&item.url);
-                            if let Some(&idx) = seen_urls.get(&dedupe_key) {
-                                // Upgrade existing entry if hash_match or direct subs5.strem.io URL was discovered!
-                                if (item.hash_match && !merged[idx].hash_match)
-                                    || (item.url.contains("subs5.strem.io") && !merged[idx].url.contains("subs5.strem.io"))
-                                {
+                            let dedupe_key = canonical_sub_url_key(&item.url);
+                            let name_key = normalize_release_dedupe_key(&item.lang, &item.name);
+                            let existing_idx = seen_urls
+                                .get(&dedupe_key)
+                                .copied()
+                                .or_else(|| name_key.as_ref().and_then(|nk| seen_names.get(nk).copied()));
+
+                            if let Some(idx) = existing_idx {
+                                if url_priority(&item) > url_priority(&merged[idx]) {
                                     merged[idx] = item;
                                 }
+                                seen_urls.insert(dedupe_key, idx);
+                                if let Some(nk) = name_key {
+                                    seen_names.insert(nk, idx);
+                                }
                             } else {
-                                seen_urls.insert(dedupe_key, merged.len());
+                                let idx = merged.len();
+                                seen_urls.insert(dedupe_key, idx);
+                                if let Some(nk) = name_key {
+                                    seen_names.insert(nk, idx);
+                                }
                                 merged.push(item);
                             }
                         }
@@ -852,7 +1099,8 @@ pub fn parse_subtitle_text(text: &str, clean_sdh: bool) -> Vec<SubCue> {
 pub async fn download_and_parse(client: &Client, url: &str, clean_sdh: bool) -> Result<Vec<SubCue>, String> {
     let bytes = client
         .get(url)
-        .timeout(Duration::from_secs(9))
+        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+        .timeout(Duration::from_secs(10))
         .send()
         .await
         .map_err(|e| format!("Altyazı indirilemedi: {e}"))?
@@ -1617,5 +1865,20 @@ mod tests {
         assert_eq!(format_srt_timestamp(0.0), "00:00:00,000");
         assert_eq!(format_srt_timestamp(87.355), "00:01:27,355");
         assert_eq!(format_srt_timestamp(3661.5), "01:01:01,500");
+    }
+
+    #[test]
+    fn test_canonical_dedupe_merges_opensubtitles_pro_v3_and_wyzie() {
+        let u1 = "https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/1961674581";
+        let u2 = "https://dl.opensubtitles.org/en/download/src-api/vrf-19cc0c59/file/1961674581.srt";
+        let u3 = "https://sub.wyzie.io/c/19cc0c59/id/1961674581?format=srt&lang=tr";
+        assert_eq!(canonical_sub_url_key(u1), "osfile:1961674581");
+        assert_eq!(canonical_sub_url_key(u2), "osfile:1961674581");
+        assert_eq!(canonical_sub_url_key(u3), "osfile:1961674581");
+
+        let nk1 = normalize_release_dedupe_key("tr", "Tracker 2024 S02E15 The Grey Goose 1080p AMZN WEB-DL DDP5 1 H 264-FLUX.srt");
+        let nk2 = normalize_release_dedupe_key("tr", "Tracker.2024.S02E15.The.Grey.Goose.1080p.AMZN.WEB-DL.DDP5.1.H.264-FLUX");
+        assert_eq!(nk1, nk2);
+        assert!(nk1.is_some());
     }
 }

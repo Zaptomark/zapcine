@@ -1815,6 +1815,90 @@ export async function renderSettings(callbacks) {
         </div>
       </div>
 
+      <!-- Modular Subtitle Provider Plugins (Opt-In Built-Ins + Open HTTP+JSON Subtitle Addons) -->
+      ${(() => {
+        const subAddons = (state.addons || []).filter(a => {
+          const res = a?.manifest?.resources || [];
+          return Array.isArray(res) && res.some(r => r === 'subtitles' || r?.name === 'subtitles');
+        });
+        const hasSubSense = subAddons.some(a => String(a?.transportUrl || '').includes('subsense.nepiraw.com'));
+        return `
+          <div class="cc-row" style="margin-bottom:14px;flex-direction:column;align-items:stretch;gap:12px">
+            <div class="cc-row-info">
+              <div class="cc-row-title">Altyazı Sağlayıcı Eklentileri (Modüler) <span class="sbadge meta">${subAddons.length} Eklenti</span></div>
+              <div class="cc-row-desc">Hangi altyazı kaynaklarının taranacağını eklenti mantığıyla tek tıkla açıp kapatabilir, topluluk <code>manifest.json</code> altyazı eklentilerini veya yerel altyazı köprülerini (<code>127.0.0.1</code>) ekleyebilirsin.</div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border)">
+                <div style="min-width:0">
+                  <div style="font-size:12.5px;font-weight:700">OpenSubtitles v3 + Hash</div>
+                  <div style="font-size:11px;color:var(--text-muted)">Çekirdek · 64-bit dosya eşleştirme</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="set-subprov-os" ${state.config.subProvOpensubtitles !== false ? 'checked' : ''} />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border)">
+                <div style="min-width:0">
+                  <div style="font-size:12.5px;font-weight:700">SubtitleDB</div>
+                  <div style="font-size:11px;color:var(--text-muted)">Çekirdek · Açık altyazı indeksi</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="set-subprov-sdb" ${state.config.subProvSubtitledb !== false ? 'checked' : ''} />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border)">
+                <div style="min-width:0">
+                  <div style="font-size:12.5px;font-weight:700">Gestdown / Addic7ed API</div>
+                  <div style="font-size:11px;color:var(--text-muted)">Opsiyonel · Dizi sürüm eşleşmeli JSON</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="set-subprov-gd" ${state.config.subProvGestdown ? 'checked' : ''} />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-sm ${hasSubSense ? '' : 'btn-primary'}" id="set-subsense-toggle">
+                ${hasSubSense ? '✓ SubSense Kurulu (Kaldır)' : '+ SubSense Çoklu Havuz Kur (TR + EN)'}
+              </button>
+              <button class="btn btn-soft btn-sm" id="set-sub-clean-dead">Ölü Altyazı Eklentilerini Tara &amp; Temizle</button>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input class="text-input" id="set-sub-addon-url" style="flex:1;min-width:220px;height:34px;font-size:12px" placeholder="Özel altyazı manifest.json URL'si (https://... veya http://127.0.0.1:.../manifest.json)..." />
+              <button class="btn btn-sm" id="set-sub-addon-install">+ Eklenti Ekle</button>
+            </div>
+
+            ${subAddons.length ? `
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                ${subAddons.map(a => {
+                  const u = String(a.transportUrl || '');
+                  const nm = a?.manifest?.name || 'Altyazı Eklentisi';
+                  const isLocal = u.startsWith('http://127.0.0.1') || u.startsWith('http://localhost');
+                  const bench = state.addonBenchmarks?.[u];
+                  const bad = bench && !bench.ok;
+                  return `
+                    <div style="display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;font-size:11.5px;background:${bad ? 'rgba(220,38,38,0.14)' : isLocal ? 'rgba(16,185,129,0.14)' : 'rgba(255,255,255,0.06)'};border:1px solid ${bad ? 'rgba(220,38,38,0.45)' : isLocal ? 'rgba(16,185,129,0.38)' : 'var(--border)'}">
+                      <span style="font-weight:600">${escHtml(nm)}</span>
+                      ${isLocal ? `<span style="font-size:10px;color:#6ee7b7">YEREL</span>` : ''}
+                      ${bad ? `<span style="font-size:10px;color:#fca5a5">ÖLÜ</span>` : ''}
+                      <button type="button" data-sub-addon-rm="${escHtml(u)}" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:12px;padding:0 2px" title="Altyazı Eklentisini Kaldır">✕</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      })()}
+
       <!-- Optional Subtitle Translation (Gemini/DeepL) & Extra Subtitle Providers (SubDL/OpenSubtitles.com) -->
       <div class="cc-row" style="margin-bottom:14px;flex-direction:column;align-items:stretch;gap:12px">
         <div class="cc-row-info">
@@ -2155,6 +2239,97 @@ export async function renderSettings(callbacks) {
       await persistConfig();
       renderSettings(callbacks);
     };
+  });
+
+  // Modular Subtitle Provider Toggles & Open Subtitle Addon Controls
+  el.querySelector('#set-subprov-os')?.addEventListener('change', async (e) => {
+    state.config.subProvOpensubtitles = e.target.checked;
+    await persistConfig();
+    await api.subsClearCache().catch(() => {});
+    toast(e.target.checked ? 'OpenSubtitles v3 + Hash açıldı' : 'OpenSubtitles v3 kapatıldı');
+  });
+  el.querySelector('#set-subprov-sdb')?.addEventListener('change', async (e) => {
+    state.config.subProvSubtitledb = e.target.checked;
+    await persistConfig();
+    await api.subsClearCache().catch(() => {});
+    toast(e.target.checked ? 'SubtitleDB açıldı' : 'SubtitleDB kapatıldı');
+  });
+  el.querySelector('#set-subprov-gd')?.addEventListener('change', async (e) => {
+    state.config.subProvGestdown = e.target.checked;
+    await persistConfig();
+    await api.subsClearCache().catch(() => {});
+    toast(e.target.checked ? 'Gestdown / Addic7ed dizi eklentisi açıldı' : 'Gestdown kapatıldı');
+  });
+  el.querySelector('#set-subsense-toggle')?.addEventListener('click', async () => {
+    const existing = (state.addons || []).find(a => String(a?.transportUrl || '').includes('subsense.nepiraw.com'));
+    if (existing) {
+      state.addons = state.addons.filter(a => a.transportUrl !== existing.transportUrl);
+      await api.saveAddons(state.addons).catch(() => {});
+      toast('SubSense altyazı eklentisi kaldırıldı');
+      renderSettings(callbacks);
+      return;
+    }
+    const uid = Math.random().toString(36).slice(2, 10);
+    const url = `https://subsense.nepiraw.com/${uid}-%7B%22languages%22%3A%5B%22tr%22%2C%22en%22%5D%7D/manifest.json`;
+    toast('SubSense çoklu altyazı havuzu kuruluyor...');
+    try {
+      state.addons = await api.installAddon(url);
+      toast('SubSense (TR + EN) kuruldu!');
+      renderSettings(callbacks);
+    } catch (err) {
+      toast('SubSense kurulamadı: ' + err, 4000);
+    }
+  });
+  el.querySelector('#set-sub-addon-install')?.addEventListener('click', async () => {
+    const url = el.querySelector('#set-sub-addon-url')?.value.trim();
+    if (!url) return toast('Geçerli bir manifest.json adresi gir');
+    toast('Altyazı eklentisi kuruluyor...');
+    try {
+      state.addons = await api.installAddon(url);
+      toast('Altyazı eklentisi eklendi!');
+      renderSettings(callbacks);
+    } catch (err) {
+      toast('Eklenti kurulamadı: ' + err, 4200);
+    }
+  });
+  el.querySelectorAll('[data-sub-addon-rm]').forEach(btn => {
+    btn.onclick = async () => {
+      const target = btn.dataset.subAddonRm;
+      state.addons = (state.addons || []).filter(a => a.transportUrl !== target);
+      await api.saveAddons(state.addons).catch(() => {});
+      toast('Altyazı eklentisi kaldırıldı');
+      renderSettings(callbacks);
+    };
+  });
+  el.querySelector('#set-sub-clean-dead')?.addEventListener('click', async () => {
+    toast('Altyazı eklentilerinin sağlığı ölçülüyor...');
+    try {
+      const results = await api.benchmarkAddons();
+      const map = {};
+      for (const r of results || []) map[r.transport_url] = r;
+      state.addonBenchmarks = map;
+      const deadSubUrls = new Set(
+        (state.addons || [])
+          .filter(a => {
+            const res = a?.manifest?.resources || [];
+            const isSub = Array.isArray(res) && res.some(r => r === 'subtitles' || r?.name === 'subtitles');
+            const isCore = String(a.transportUrl || '').includes('opensubtitles-v3.strem.io');
+            const b = map[a.transportUrl];
+            return isSub && !isCore && b && !b.ok;
+          })
+          .map(a => a.transportUrl)
+      );
+      if (!deadSubUrls.size) {
+        toast('Tüm altyazı eklentilerin sağlıklı!');
+      } else {
+        state.addons = (state.addons || []).filter(a => !deadSubUrls.has(a.transportUrl));
+        await api.saveAddons(state.addons).catch(() => {});
+        toast(`${deadSubUrls.size} ölü altyazı eklentisi temizlendi!`);
+      }
+      renderSettings(callbacks);
+    } catch (err) {
+      toast('Sağlık testi başarısız: ' + err);
+    }
   });
 
   Promise.all([

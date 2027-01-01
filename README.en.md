@@ -11,7 +11,7 @@
 <br>
 
 [![Download Windows Setup](https://img.shields.io/badge/⬇_DOWNLOAD_(Windows_Setup)-ZapCine--Setup.exe-dc1a28?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Setup.exe)
-[![Portable ZIP](https://img.shields.io/badge/📦_Portable_ZIP-v4.0.2-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
+[![Portable ZIP](https://img.shields.io/badge/📦_Portable_ZIP-v4.0.3-1f6feb?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases/latest/download/ZapCine-Windows-x64-Portable.zip)
 [![All Releases](https://img.shields.io/badge/🏷️_Releases-All_Versions-10b981?style=for-the-badge)](https://github.com/Zaptomark/zapcine/releases)
 
 <br>
@@ -72,7 +72,7 @@ No compiler or extra runtime is required — `libmpv`, `FFmpeg`, and GPU GLSL sh
 | **Real-Time GPU GLSL Upscaling** | Live toggleable **Anime4K** (`Mode A/B/C`, `HQ`), **FSRCNNX x2**, **AMD FidelityFX CAS**, **Deband**, **Deinterlace**, color presets, and auto Anime4K on kids/cartoon channels for both VOD and Live TV (`Ctrl+Shift+U`, `I` for Stats for Nerds). |
 | **100% Pure-Rust P2P Engine (`librqbit`)** | Embedded sequential BitTorrent-to-HTTP `206 Partial Content` Range server (`127.0.0.1:11470`) compiled straight into the Rust binary — no Node.js sidecar, no external daemon. Direct HTTP streams play immediately. |
 | **Independent Catalog & Open Addons** | Built-in IMDb GraphQL + TVMaze schedules + optional TMDB API key. Install any standard HTTP+JSON `manifest.json` addon locally ([docs/ADDON_PROTOCOL.md](docs/ADDON_PROTOCOL.md)) with parallel Rust latency benchmarking. |
-| **Subtitle Studio v4 (Pure Rust)** | FFmpeg **audio-waveform VAD speech alignment**, piecewise commercial/act drift repair, 2-point FPS drift snapping (`25 ↔ 23.976`), 4K Remux/WEB-DL release scoring, zero-token sentence-stitched `EN → TR` translation, dual-subtitle mode, and optional Gemini/DeepL/SubDL API keys. |
+| **Subtitle Studio v5 (Pure Rust)** | Modular subtitle provider plugins (**OpenSubtitles v3 + 64-bit Hash**, opt-in **Gestdown / Addic7ed JSON API**, **SubSense**, or any standard HTTP+JSON `manifest.json` subtitle addon), cross-provider deduplication, recap-safe **FFmpeg audio-waveform VAD alignment**, automatic hybrid recap patching, piecewise act drift repair, 2-point FPS snapping, and zero-token sentence-stitched `EN → TR` translation. |
 | **Zero-Knowledge Encrypted Vault Sync** | Works 100% locally in SQLite by default, or create a **ZapCine Account** protected by **Argon2id (64 MiB, 3 rounds) → HKDF-SHA256 → AES-256-GCM + Windows DPAPI** to sync addons, settings, library, progress, and Live TV favorites via a **private GitHub Secret Gist (\$0, serverless)**, a self-hosted **Cloudflare Workers Sync Server** ([sync-server/](sync-server/README.md)), or offline `.zcvault` files. |
 | **Optional Live TV / M3U Module** | Opt-in toggleable `.m3u` / `.m3u8` player module (disabled by default, zero pre-loaded broadcaster channels). Import your own legal playlists via URL or local file with favorites, custom ordering, Picture-in-Picture (`Alt+P`), and real-time GPU upscaling. |
 | **Local Disk, Trakt, Discord & Auto-Update** | Offline local/external drive 4K MKV scanner, two-way **Trakt.tv** scrobbling, **Discord Rich Presence** with live progress & artwork, LAN **Mobile QR Wi-Fi Remote**, **Watch Party**, **in-app GitHub Releases update checker**, and an optional one-time Stremio import bridge. |
