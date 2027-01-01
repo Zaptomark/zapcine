@@ -1101,35 +1101,143 @@ export async function openFranchiseModal(meta, callbacks) {
   }
 }
 
-export async function openCastModal(personName, callbacks) {
+export async function openCastModal(personName, callbacks, imdbNameId = null) {
   const card = showModal(`
     <div class="modal-head">
-      <div style="font-size:18px;font-weight:800">🎭 ${escHtml(personName)} — Filmografi</div>
+      <div style="font-size:18px;font-weight:800" id="cast-modal-title">${escHtml(personName)} — Filmografi</div>
       <button class="icon-btn" id="m-close">✕</button>
     </div>
-    <div class="modal-body" id="cast-body"><div style="color:var(--text-muted)">Yapımlar aranıyor...</div></div>
-  `, 660);
+    <div class="modal-body" id="cast-body" style="gap:12px">
+      <div style="color:var(--text-muted);font-size:13px">IMDb &amp; TVMaze filmografisi yükleniyor (diziler ve filmler)...</div>
+    </div>
+  `, 740);
   card.querySelector('#m-close').onclick = closeModal;
+
   try {
-    const res = await api.searchAll(personName);
-    const all = [...(res?.movies || []), ...(res?.series || [])].slice(0, 18);
+    const data = await api.personFilmography(personName, imdbNameId || null);
     const body = card.querySelector('#cast-body');
-    body.innerHTML = all.length
-      ? all.map(m => `
-        <div class="cc-row" style="cursor:pointer" data-c-id="${escHtml(m.id)}" data-c-type="${escHtml(m.type)}">
-          <img src="${escHtml(m.poster || '')}" style="width:40px;height:58px;object-fit:cover;border-radius:7px" />
-          <div class="cc-row-info">
-            <div class="cc-row-title">${escHtml(m.name)}</div>
-            <div class="cc-row-desc">${escHtml((m.releaseInfo || '').slice(0, 4))} · ${m.type === 'series' ? 'Dizi' : 'Film'} ${m.imdbRating ? `· ★ ${m.imdbRating}` : ''}</div>
+    const titleEl = card.querySelector('#cast-modal-title');
+    if (titleEl && data?.name) titleEl.textContent = `${data.name} — Filmografi`;
+
+    const knownFor = Array.isArray(data?.known_for) ? data.known_for : [];
+    const series = Array.isArray(data?.series) ? data.series : [];
+    const movies = Array.isArray(data?.movies) ? data.movies : [];
+    const allMap = new Map();
+    [...knownFor, ...series, ...movies].forEach(it => { if (it?.id && !allMap.has(it.id)) allMap.set(it.id, it); });
+    const allItems = [...allMap.values()];
+
+    let activeTab = series.length && movies.length ? 'featured' : (series.length ? 'series' : 'movies');
+    let sortMode = 'popular'; // popular | newest | rating
+
+    const sortList = (list) => {
+      const arr = [...list];
+      if (sortMode === 'newest') {
+        arr.sort((a, b) => (Number(b.year || 0) - Number(a.year || 0)) || (Number(b.rating || 0) - Number(a.rating || 0)));
+      } else if (sortMode === 'rating') {
+        arr.sort((a, b) => (Number(b.rating || 0) - Number(a.rating || 0)) || (Number(b.votes || 0) - Number(a.votes || 0)));
+      }
+      return arr;
+    };
+
+    const renderBody = () => {
+      let items = [];
+      if (activeTab === 'featured') {
+        const merged = [...knownFor];
+        for (const x of [...series, ...movies]) {
+          if (!merged.some(k => k.id === x.id)) merged.push(x);
+          if (merged.length >= 24) break;
+        }
+        items = sortMode === 'popular' ? merged : sortList(merged);
+      } else if (activeTab === 'series') {
+        items = sortList(series);
+      } else if (activeTab === 'movies') {
+        items = sortList(movies);
+      } else {
+        items = sortList(allItems);
+      }
+
+      const ageStr = data?.birth_year ? `Doğum: ${data.birth_year}` : '';
+
+      body.innerHTML = `
+        <div style="display:flex;gap:14px;align-items:flex-start;padding:12px;border-radius:12px;background:rgba(255,255,255,0.035);border:1px solid var(--border)">
+          ${data?.photo
+            ? `<img src="${escHtml(data.photo)}" alt="${escHtml(data.name || personName)}" style="width:68px;height:96px;object-fit:cover;border-radius:10px;flex-shrink:0;background:rgba(255,255,255,0.06)" onerror="this.style.display='none'" />`
+            : `<div style="width:68px;height:96px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;background:rgba(220,26,40,0.2);color:#fda4af">${escHtml((data?.name || personName || '?')[0].toUpperCase())}</div>`}
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span style="font-size:16px;font-weight:800">${escHtml(data?.name || personName)}</span>
+              ${ageStr ? `<span class="sbadge meta">${escHtml(ageStr)}</span>` : ''}
+              <span class="sbadge rd">${series.length} Dizi · ${movies.length} Film</span>
+            </div>
+            ${data?.bio_tr ? `<div style="font-size:12px;line-height:1.5;color:#d1d5db;margin-top:6px">${escHtml(data.bio_tr)}</div>` : ''}
           </div>
         </div>
-      `).join('')
-      : `<div style="color:var(--text-muted)">Yapım bulunamadı.</div>`;
-    body.querySelectorAll('[data-c-id]').forEach(r => {
-      r.onclick = () => { closeModal(); callbacks.openDetail(r.dataset.cType, r.dataset.cId); };
-    });
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div class="bento-tabs" style="gap:5px">
+            <button type="button" class="bento-tab ${activeTab === 'featured' ? 'active' : ''}" data-ctab="featured" style="padding:5px 11px;font-size:12px">Öne Çıkanlar</button>
+            <button type="button" class="bento-tab ${activeTab === 'series' ? 'active' : ''}" data-ctab="series" style="padding:5px 11px;font-size:12px">Diziler (${series.length})</button>
+            <button type="button" class="bento-tab ${activeTab === 'movies' ? 'active' : ''}" data-ctab="movies" style="padding:5px 11px;font-size:12px">Filmler (${movies.length})</button>
+            <button type="button" class="bento-tab ${activeTab === 'all' ? 'active' : ''}" data-ctab="all" style="padding:5px 11px;font-size:12px">Tümü (${allItems.length})</button>
+          </div>
+          <div style="display:flex;gap:4px">
+            ${[
+              ['popular', 'Popüler'],
+              ['newest', 'En Yeni'],
+              ['rating', 'IMDb ★'],
+            ].map(([sk, sl]) => `
+              <button type="button" class="btn btn-sm ${sortMode === sk ? 'btn-soft' : ''}" data-csort="${sk}" style="height:26px;padding:0 9px;font-size:11px">${sl}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        ${!items.length ? `
+          <div style="color:var(--text-muted);font-size:13px;padding:12px">Bu kategoride yapım bulunamadı.</div>
+        ` : `
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px">
+            ${items.map(m => {
+              const posterUrl = m.poster || `https://images.metahub.space/poster/small/${m.id}/img`;
+              const yrTxt = m.year ? (m.end_year && m.end_year !== m.year ? `${m.year}–${m.end_year}` : `${m.year}`) : '';
+              const epTxt = m.media_type === 'series' && m.episodes > 0 ? `${m.episodes} bölüm` : '';
+              const ratTxt = m.rating ? `★ ${Number(m.rating).toFixed(1)}` : '';
+              const typeTxt = m.media_type === 'series' ? 'Dizi' : 'Film';
+              return `
+                <div class="cc-row" style="cursor:pointer;padding:8px 10px;gap:10px;align-items:center" data-c-id="${escHtml(m.id)}" data-c-type="${escHtml(m.media_type)}">
+                  <img src="${escHtml(posterUrl)}" style="width:44px;height:66px;object-fit:cover;border-radius:7px;flex-shrink:0;background:rgba(255,255,255,0.06)" loading="lazy" onerror="this.style.visibility='hidden'" />
+                  <div class="cc-row-info" style="min-width:0;flex:1">
+                    <div class="cc-row-title" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(m.title)}</div>
+                    ${m.character ? `<div style="font-size:11.5px;color:#fda4af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px">${escHtml(m.character)}</div>` : ''}
+                    <div class="cc-row-desc" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px">
+                      <span class="sbadge ${m.media_type === 'series' ? 'q2k' : 'meta'}" style="font-size:10px;padding:1px 6px">${typeTxt}</span>
+                      ${yrTxt ? `<span>${escHtml(yrTxt)}</span>` : ''}
+                      ${epTxt ? `<span>· ${escHtml(epTxt)}</span>` : ''}
+                      ${ratTxt ? `<span style="color:#fbbf24;font-weight:700">· ${escHtml(ratTxt)}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      `;
+
+      body.querySelectorAll('[data-ctab]').forEach(btn => {
+        btn.onclick = () => { activeTab = btn.dataset.ctab; renderBody(); };
+      });
+      body.querySelectorAll('[data-csort]').forEach(btn => {
+        btn.onclick = () => { sortMode = btn.dataset.csort; renderBody(); };
+      });
+      body.querySelectorAll('[data-c-id]').forEach(r => {
+        r.onclick = () => {
+          closeModal();
+          callbacks.openDetail(r.dataset.cType, r.dataset.cId);
+        };
+      });
+    };
+
+    renderBody();
   } catch (e) {
-    card.querySelector('#cast-body').textContent = 'Arama hatası: ' + e;
+    card.querySelector('#cast-body').innerHTML = `<div style="color:#fca5a5;font-size:13px">Filmografi yüklenemedi: ${escHtml(String(e))}</div>`;
   }
 }
 

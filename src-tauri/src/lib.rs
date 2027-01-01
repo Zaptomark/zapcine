@@ -22,7 +22,7 @@ use account::{AccountStatus, AuthRateLimiter, SyncOutcome};
 use db::AppDb;
 use discord::DiscordRpc;
 use downloader::{DownloadManager, OfflineItem};
-use extras::{ExtrasVideo, OstTrack, ThumbnailCache, WatchAlertResult, XRayData};
+use extras::{ExtrasVideo, OstTrack, PersonFilmography, ThumbnailCache, WatchAlertResult, XRayData};
 use livetv::{LiveChannel, LiveEpgNow, LiveSource, ResolvedLiveStream};
 use local_lib::LocalMediaItem;
 use trakt::{TraktDeviceCode, TraktStatus, TraktWatchedPull};
@@ -1567,6 +1567,15 @@ async fn xray_fetch(
 }
 
 #[tauri::command]
+async fn person_filmography(
+    state: State<'_, AppState>,
+    person_name: String,
+    imdb_name_id: Option<String>,
+) -> Result<PersonFilmography, String> {
+    extras::fetch_person_filmography(&state.http, &state.db, &person_name, imdb_name_id.as_deref()).await
+}
+
+#[tauri::command]
 async fn ost_fetch(
     state: State<'_, AppState>,
     title: String,
@@ -2328,6 +2337,7 @@ pub fn run() {
             resolve_poster,
             translate_texts_batch,
             xray_fetch,
+            person_filmography,
             ost_fetch,
             rd_dashboard,
             rd_unrestrict,

@@ -135,6 +135,8 @@ export const api = {
   translateBatch: (items) => invoke('translate_texts_batch', { items }),
   xrayFetch: (imdbId, mediaType, fallbackDesc = '', season = null, episode = null) =>
     invoke('xray_fetch', { imdbId, mediaType, fallbackDesc, season, episode }),
+  personFilmography: (personName, imdbNameId = null) =>
+    invoke('person_filmography', { personName, imdbNameId }),
   ostFetch: (title, year = null) => invoke('ost_fetch', { title, year }),
   extrasVideosFetch: (imdbId) => invoke('extras_videos_fetch', { imdbId }),
 

@@ -162,6 +162,36 @@ pub struct XRayActor {
     pub photo: Option<String>,
     #[serde(default)]
     pub is_guest: bool,
+    #[serde(default)]
+    pub imdb_name_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FilmographyItem {
+    pub id: String,
+    pub media_type: String, // "series" | "movie"
+    pub title: String,
+    pub year: Option<i64>,
+    pub end_year: Option<i64>,
+    pub rating: Option<f64>,
+    pub votes: i64,
+    pub poster: Option<String>,
+    pub character: String,
+    pub episodes: u32,
+    pub role_label: String,
+    pub is_known_for: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PersonFilmography {
+    pub imdb_name_id: String,
+    pub name: String,
+    pub photo: Option<String>,
+    pub birth_year: Option<i64>,
+    pub bio_tr: String,
+    pub known_for: Vec<FilmographyItem>,
+    pub series: Vec<FilmographyItem>,
+    pub movies: Vec<FilmographyItem>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -323,6 +353,7 @@ async fn fetch_tvmaze_episode_guests(
             character: ch,
             photo,
             is_guest: true,
+            imdb_name_id: None,
         });
     }
     out
@@ -342,8 +373,8 @@ pub async fn fetch_xray_cast(
         return Err("IMDb ID bulunamadı".to_string());
     }
     let ck = match (season, episode) {
-        (Some(s), Some(e)) if s > 0 && e > 0 => format!("xray_v2:{clean}:s{s}e{e}"),
-        _ => format!("xray_v2:{clean}"),
+        (Some(s), Some(e)) if s > 0 && e > 0 => format!("xray_v3:{clean}:s{s}e{e}"),
+        _ => format!("xray_v3:{clean}"),
     };
     if let Some((raw, _)) = db.cache_get(&ck) {
         if let Ok(parsed) = serde_json::from_str::<XRayData>(&raw) {
@@ -370,14 +401,14 @@ pub async fn fetch_xray_cast(
                 principalCredits {
                     category { text }
                     credits(limit: 12) {
-                        name { nameText { text } primaryImage { url } }
+                        name { id nameText { text } primaryImage { url } }
                         ... on Cast { characters { name } }
                     }
                 }
                 cast: credits(first: 28, filter: { categories: ["cast"] }) {
                     edges {
                         node {
-                            name { nameText { text } primaryImage { url } }
+                            name { id nameText { text } primaryImage { url } }
                             ... on Cast { characters { name } }
                         }
                     }
@@ -439,8 +470,13 @@ pub async fn fetch_xray_cast(
                             .pointer("/name/primaryImage/url")
                             .and_then(|v| v.as_str())
                             .map(|u| resize_amazon_img(u, 180));
+                        let nm_id = c
+                            .pointer("/name/id")
+                            .and_then(|v| v.as_str())
+                            .filter(|s| s.starts_with("nm"))
+                            .map(|s| s.to_string());
                         let is_guest = is_episode_lookup && !series_regulars.contains(&nm.to_lowercase());
-                        all_actors.push(XRayActor { name: nm.to_string(), character: ch, photo, is_guest });
+                        all_actors.push(XRayActor { name: nm.to_string(), character: ch, photo, is_guest, imdb_name_id: nm_id });
                     }
                 }
             }
@@ -461,8 +497,13 @@ pub async fn fetch_xray_cast(
                     .pointer("/name/primaryImage/url")
                     .and_then(|v| v.as_str())
                     .map(|u| resize_amazon_img(u, 180));
+                let nm_id = n
+                    .pointer("/name/id")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| s.starts_with("nm"))
+                    .map(|s| s.to_string());
                 let is_guest = is_episode_lookup && !series_regulars.contains(&nm.to_lowercase());
-                all_actors.push(XRayActor { name: nm.to_string(), character: ch, photo, is_guest });
+                all_actors.push(XRayActor { name: nm.to_string(), character: ch, photo, is_guest, imdb_name_id: nm_id });
             }
         }
     }
@@ -526,6 +567,480 @@ pub async fn fetch_xray_cast(
         db.cache_set(&ck, &s, 86400 * 7);
     }
     Ok(data)
+}
+
+/* ---------------- 2B. REAL ACTOR / DIRECTOR FILMOGRAPHY (IMDb GRAPHQL + TVMAZE FALLBACK) ---------------- */
+pub fn map_imdb_credit_media_type(title_type_id: &str, is_series: bool) -> Option<&'static str> {
+    match title_type_id {
+        "tvSeries" | "tvMiniSeries" | "tvSpecial" => Some("series"),
+        "movie" | "tvMovie" => Some("movie"),
+        // Filter out non-playable / minor formats (shorts, video games, music videos, podcasts, single episodes)
+        "short" | "tvShort" | "video" | "videoGame" | "musicVideo" | "podcastSeries" | "podcastEpisode" | "tvEpisode" => None,
+        _ => if is_series { Some("series") } else { None },
+    }
+}
+
+fn map_credit_role_label(cat_id: &str) -> &'static str {
+    match cat_id.to_lowercase().as_str() {
+        "director" => "Yönetmen",
+        "writer" => "Senarist",
+        "producer" => "Yapımcı",
+        _ => "Oyuncu",
+    }
+}
+
+async fn resolve_imdb_name_id(client: &Client, person_name: &str) -> Option<(String, Option<String>)> {
+    let trimmed = person_name.trim();
+    if trimmed.len() < 2 {
+        return None;
+    }
+    let enc = urlencoding::encode(trimmed);
+    let url = format!("https://v3.sg.media-imdb.com/suggestion/x/{enc}.json");
+    let resp = client
+        .get(&url)
+        .header("User-Agent", BROWSER_UA)
+        .timeout(Duration::from_secs(5))
+        .send()
+        .await
+        .ok()?;
+    let val: Value = resp.json().await.ok()?;
+    let arr = val.get("d").and_then(|v| v.as_array())?;
+    let needle = trimmed.to_lowercase();
+
+    let mut best: Option<(i32, String, Option<String>)> = None;
+    for item in arr {
+        let Some(id) = item.get("id").and_then(|v| v.as_str()) else { continue };
+        if !id.starts_with("nm") {
+            continue;
+        }
+        let label = item.get("l").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+        let photo = item
+            .pointer("/i/imageUrl")
+            .and_then(|v| v.as_str())
+            .map(|u| resize_amazon_img(u, 280));
+        let score = if label == needle {
+            100
+        } else if label.starts_with(&needle) || needle.starts_with(&label) {
+            70
+        } else {
+            30
+        } + if photo.is_some() { 10 } else { 0 };
+        if best.as_ref().map(|b| score > b.0).unwrap_or(true) {
+            best = Some((score, id.to_string(), photo));
+        }
+    }
+    best.map(|(_, id, ph)| (id, ph))
+}
+
+async fn fetch_tvmaze_person_series(client: &Client, person_name: &str) -> Vec<FilmographyItem> {
+    let mut out = Vec::new();
+    let Ok(resp) = client
+        .get(&format!("https://api.tvmaze.com/search/people?q={}", urlencoding::encode(person_name.trim())))
+        .timeout(Duration::from_secs(4))
+        .send()
+        .await
+    else {
+        return out;
+    };
+    let Ok(arr) = resp.json::<Vec<Value>>().await else { return out };
+    let needle = person_name.trim().to_lowercase();
+    let person_id = arr
+        .iter()
+        .find(|p| p.pointer("/person/name").and_then(|v| v.as_str()).unwrap_or("").to_lowercase() == needle)
+        .or_else(|| arr.first())
+        .and_then(|p| p.pointer("/person/id").and_then(|v| v.as_i64()));
+    let Some(pid) = person_id else { return out };
+
+    let Ok(cr_resp) = client
+        .get(&format!("https://api.tvmaze.com/people/{pid}/castcredits?embed=show"))
+        .timeout(Duration::from_secs(4))
+        .send()
+        .await
+    else {
+        return out;
+    };
+    let Ok(credits) = cr_resp.json::<Vec<Value>>().await else { return out };
+    for cr in credits {
+        let Some(show) = cr.pointer("/_embedded/show") else { continue };
+        let Some(imdb) = show.pointer("/externals/imdb").and_then(|v| v.as_str()) else { continue };
+        if !imdb.starts_with("tt") {
+            continue;
+        }
+        let title = show.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if title.is_empty() {
+            continue;
+        }
+        let year = show
+            .get("premiered")
+            .and_then(|v| v.as_str())
+            .and_then(|s| s.get(0..4))
+            .and_then(|y| y.parse::<i64>().ok());
+        let end_year = show
+            .get("ended")
+            .and_then(|v| v.as_str())
+            .and_then(|s| s.get(0..4))
+            .and_then(|y| y.parse::<i64>().ok());
+        let rating = show.pointer("/rating/average").and_then(|v| v.as_f64());
+        let poster = show
+            .pointer("/image/medium")
+            .or_else(|| show.pointer("/image/original"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
+        out.push(FilmographyItem {
+            id: imdb.to_string(),
+            media_type: "series".to_string(),
+            title,
+            year,
+            end_year,
+            rating,
+            votes: 0,
+            poster,
+            character: String::new(),
+            episodes: 0,
+            role_label: "Oyuncu".to_string(),
+            is_known_for: false,
+        });
+    }
+    out
+}
+
+fn parse_filmography_title_node(
+    title: &Value,
+    character: String,
+    episodes: u32,
+    role_label: &str,
+    is_known_for: bool,
+) -> Option<FilmographyItem> {
+    let id = title.get("id").and_then(|v| v.as_str())?;
+    if !id.starts_with("tt") {
+        return None;
+    }
+    let name = title.pointer("/titleText/text").and_then(|v| v.as_str())?.trim().to_string();
+    if name.is_empty() {
+        return None;
+    }
+    let tt_id = title.pointer("/titleType/id").and_then(|v| v.as_str()).unwrap_or("");
+    let is_series = title.pointer("/titleType/isSeries").and_then(|v| v.as_bool()).unwrap_or(false);
+    let media_type = map_imdb_credit_media_type(tt_id, is_series)?;
+    let year = title.pointer("/releaseYear/year").and_then(|v| v.as_i64());
+    let end_year = title.pointer("/releaseYear/endYear").and_then(|v| v.as_i64());
+    let rating = title.pointer("/ratingsSummary/aggregateRating").and_then(|v| v.as_f64());
+    let votes = title.pointer("/ratingsSummary/voteCount").and_then(|v| v.as_i64()).unwrap_or(0);
+    let poster = title
+        .pointer("/primaryImage/url")
+        .and_then(|v| v.as_str())
+        .map(|u| resize_amazon_img(u, 280));
+    Some(FilmographyItem {
+        id: id.to_string(),
+        media_type: media_type.to_string(),
+        title: name,
+        year,
+        end_year,
+        rating,
+        votes,
+        poster,
+        character,
+        episodes,
+        role_label: role_label.to_string(),
+        is_known_for,
+    })
+}
+
+fn prominence_score(it: &FilmographyItem) -> i64 {
+    let kf_bonus = if it.is_known_for { 10_000_000 } else { 0 };
+    let ep_bonus = (it.episodes as i64).min(200) * 18_000;
+    let rat_bonus = ((it.rating.unwrap_or(0.0) * 1000.0) as i64) * 12;
+    let poster_bonus = if it.poster.is_some() { 20_000 } else { 0 };
+    kf_bonus + it.votes + ep_bonus + rat_bonus + poster_bonus
+}
+
+fn merge_filmography_items(
+    known_for_raw: Vec<FilmographyItem>,
+    credits_raw: Vec<FilmographyItem>,
+    tvmaze_raw: Vec<FilmographyItem>,
+) -> (Vec<FilmographyItem>, Vec<FilmographyItem>, Vec<FilmographyItem>) {
+    let mut by_id: HashMap<String, FilmographyItem> = HashMap::new();
+    let mut kf_order: Vec<String> = Vec::new();
+
+    for it in known_for_raw {
+        if !kf_order.contains(&it.id) {
+            kf_order.push(it.id.clone());
+        }
+        by_id.insert(it.id.clone(), it);
+    }
+
+    for it in credits_raw.into_iter().chain(tvmaze_raw.into_iter()) {
+        if let Some(ex) = by_id.get_mut(&it.id) {
+            if ex.character.is_empty() && !it.character.is_empty() {
+                ex.character = it.character;
+            }
+            if ex.episodes == 0 && it.episodes > 0 {
+                ex.episodes = it.episodes;
+            }
+            if ex.poster.is_none() && it.poster.is_some() {
+                ex.poster = it.poster;
+            }
+            if ex.rating.is_none() && it.rating.is_some() {
+                ex.rating = it.rating;
+            }
+            if ex.votes < it.votes {
+                ex.votes = it.votes;
+            }
+            if ex.end_year.is_none() && it.end_year.is_some() {
+                ex.end_year = it.end_year;
+            }
+        } else {
+            by_id.insert(it.id.clone(), it);
+        }
+    }
+
+    let mut known_for: Vec<FilmographyItem> = kf_order
+        .into_iter()
+        .filter_map(|id| by_id.get(&id).cloned())
+        .collect();
+
+    let mut series: Vec<FilmographyItem> = Vec::new();
+    let mut movies: Vec<FilmographyItem> = Vec::new();
+    for item in by_id.into_values() {
+        if item.media_type == "series" {
+            series.push(item);
+        } else {
+            movies.push(item);
+        }
+    }
+
+    series.sort_by(|a, b| prominence_score(b).cmp(&prominence_score(a)));
+    movies.sort_by(|a, b| prominence_score(b).cmp(&prominence_score(a)));
+
+    // Supplement known_for up to 8 items with top-prominence series & movies if IMDb returned < 4
+    if known_for.len() < 4 {
+        let mut combined: Vec<FilmographyItem> = series.iter().chain(movies.iter()).cloned().collect();
+        combined.sort_by(|a, b| prominence_score(b).cmp(&prominence_score(a)));
+        for c in combined {
+            if !known_for.iter().any(|x| x.id == c.id) {
+                known_for.push(c);
+                if known_for.len() >= 6 {
+                    break;
+                }
+            }
+        }
+    }
+
+    (known_for, series.into_iter().take(45).collect(), movies.into_iter().take(45).collect())
+}
+
+/// Fetches a complete, verified Filmography (TV Series + Movies + Known For + Turkish Bio)
+/// using IMDb GraphQL `name(id: "nm...")` with automatic TVMaze series supplement and 14-day SQLite caching.
+pub async fn fetch_person_filmography(
+    client: &Client,
+    db: &AppDb,
+    person_name: &str,
+    imdb_name_id: Option<&str>,
+) -> Result<PersonFilmography, String> {
+    let clean_name = person_name.trim();
+    let explicit_nm = imdb_name_id
+        .map(|s| s.trim())
+        .filter(|s| s.starts_with("nm") && s.len() >= 5)
+        .map(|s| s.to_string());
+
+    let (nm_id, sug_photo) = if let Some(id) = explicit_nm {
+        (id, None)
+    } else if let Some((id, ph)) = resolve_imdb_name_id(client, clean_name).await {
+        (id, ph)
+    } else {
+        // Pure TVMaze fallback if IMDb suggestion lookup failed
+        let tvm = fetch_tvmaze_person_series(client, clean_name).await;
+        if tvm.is_empty() {
+            return Err("Oyuncu filmografisi bulunamadı".to_string());
+        }
+        let (kf, series, movies) = merge_filmography_items(vec![], vec![], tvm);
+        return Ok(PersonFilmography {
+            imdb_name_id: String::new(),
+            name: clean_name.to_string(),
+            photo: None,
+            birth_year: None,
+            bio_tr: String::new(),
+            known_for: kf,
+            series,
+            movies,
+        });
+    };
+
+    let ck = format!("person_v1:{nm_id}");
+    if let Some((raw, is_fresh)) = db.cache_get(&ck) {
+        if is_fresh {
+            if let Ok(parsed) = serde_json::from_str::<PersonFilmography>(&raw) {
+                return Ok(parsed);
+            }
+        }
+    }
+
+    let q = json!({
+        "query": r#"query($id: ID!) {
+            name(id: $id) {
+                id
+                nameText { text }
+                primaryImage { url }
+                birthDate { dateComponents { year } }
+                bio { text { plainText } }
+                knownFor(first: 8) {
+                    edges {
+                        node {
+                            title {
+                                id
+                                titleText { text }
+                                titleType { id isSeries }
+                                releaseYear { year endYear }
+                                ratingsSummary { aggregateRating voteCount }
+                                primaryImage { url }
+                            }
+                            credit {
+                                ... on Cast {
+                                    characters { name }
+                                    episodeCredits(first: 1) { total }
+                                }
+                            }
+                        }
+                    }
+                }
+                credits(first: 80, filter: { categories: ["actor", "actress", "director", "writer"] }) {
+                    edges {
+                        node {
+                            category { id }
+                            title {
+                                id
+                                titleText { text }
+                                titleType { id isSeries }
+                                releaseYear { year endYear }
+                                ratingsSummary { aggregateRating voteCount }
+                                primaryImage { url }
+                            }
+                            ... on Cast {
+                                characters { name }
+                                episodeCredits(first: 1) { total }
+                            }
+                        }
+                    }
+                }
+            }
+        }"#,
+        "variables": { "id": nm_id }
+    });
+
+    let val = imdb_graphql(client, &q).await?;
+    let nm = val.pointer("/data/name").ok_or("IMDb kişi profili alınamadı")?;
+
+    let display_name = nm
+        .pointer("/nameText/text")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or(clean_name)
+        .to_string();
+    let photo = nm
+        .pointer("/primaryImage/url")
+        .and_then(|v| v.as_str())
+        .map(|u| resize_amazon_img(u, 280))
+        .or(sug_photo);
+    let birth_year = nm.pointer("/birthDate/dateComponents/year").and_then(|v| v.as_i64());
+
+    let raw_bio = nm
+        .pointer("/bio/text/plainText")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    // Keep concise first 2 sentences for clean Turkish bio translation
+    let short_en_bio: String = if raw_bio.is_empty() {
+        String::new()
+    } else {
+        let mut sents = Vec::new();
+        for part in raw_bio.split(". ") {
+            let p = part.trim();
+            if !p.is_empty() {
+                sents.push(p);
+                if sents.len() >= 2 || sents.join(". ").len() >= 260 {
+                    break;
+                }
+            }
+        }
+        let mut j = sents.join(". ");
+        if !j.is_empty() && !j.ends_with('.') {
+            j.push('.');
+        }
+        j.chars().take(340).collect()
+    };
+
+    let mut kf_items = Vec::new();
+    if let Some(edges) = nm.pointer("/knownFor/edges").and_then(|v| v.as_array()) {
+        for e in edges {
+            let Some(node) = e.get("node") else { continue };
+            let Some(title) = node.get("title") else { continue };
+            let ch = node
+                .pointer("/credit/characters/0/name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let eps = node
+                .pointer("/credit/episodeCredits/total")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0) as u32;
+            if let Some(it) = parse_filmography_title_node(title, ch, eps, "Oyuncu", true) {
+                kf_items.push(it);
+            }
+        }
+    }
+
+    let mut cr_items = Vec::new();
+    if let Some(edges) = nm.pointer("/credits/edges").and_then(|v| v.as_array()) {
+        for e in edges {
+            let Some(node) = e.get("node") else { continue };
+            let Some(title) = node.get("title") else { continue };
+            let cat_id = node.pointer("/category/id").and_then(|v| v.as_str()).unwrap_or("actor");
+            let ch = node
+                .pointer("/characters/0/name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let eps = node
+                .pointer("/episodeCredits/total")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0) as u32;
+            if let Some(it) = parse_filmography_title_node(title, ch, eps, map_credit_role_label(cat_id), false) {
+                cr_items.push(it);
+            }
+        }
+    }
+
+    // Supplement with TVMaze series credits if IMDb returned very few series
+    let tvm_items = if cr_items.iter().filter(|x| x.media_type == "series").count() < 3 {
+        fetch_tvmaze_person_series(client, &display_name).await
+    } else {
+        vec![]
+    };
+
+    let (known_for, series, movies) = merge_filmography_items(kf_items, cr_items, tvm_items);
+
+    let bio_tr = if !short_en_bio.is_empty() {
+        crate::subtitles::translate_en_to_tr(client, &short_en_bio)
+            .await
+            .unwrap_or(short_en_bio)
+    } else {
+        String::new()
+    };
+
+    let res = PersonFilmography {
+        imdb_name_id: nm_id,
+        name: display_name,
+        photo,
+        birth_year,
+        bio_tr,
+        known_for,
+        series,
+        movies,
+    };
+    if let Ok(s) = serde_json::to_string(&res) {
+        db.cache_set(&ck, &s, 86_400 * 14);
+    }
+    Ok(res)
 }
 
 /* ---------------- 3. SOUNDTRACK (OST) EXPLORER (ITUNES FREE API + SPOTIFY/YT LINKS) ---------------- */
@@ -1147,5 +1662,66 @@ mod tests {
         assert!(!is_newer_semver("4.0.0", "v4.0.0"));
         assert!(!is_newer_semver("4.0.0", "3.9.9"));
         assert!(!is_newer_semver("4.1.0", "v4.0.9"));
+    }
+
+    #[test]
+    fn test_filmography_title_type_filter_and_merge() {
+        assert_eq!(map_imdb_credit_media_type("tvSeries", true), Some("series"));
+        assert_eq!(map_imdb_credit_media_type("tvMiniSeries", true), Some("series"));
+        assert_eq!(map_imdb_credit_media_type("movie", false), Some("movie"));
+        assert_eq!(map_imdb_credit_media_type("tvMovie", false), Some("movie"));
+        assert_eq!(map_imdb_credit_media_type("short", false), None);
+        assert_eq!(map_imdb_credit_media_type("videoGame", false), None);
+
+        let kf = vec![FilmographyItem {
+            id: "tt1196946".to_string(),
+            media_type: "series".to_string(),
+            title: "The Mentalist".to_string(),
+            year: Some(2008),
+            end_year: Some(2015),
+            rating: Some(8.2),
+            votes: 210_000,
+            poster: Some("https://img.test/m.jpg".to_string()),
+            character: "Wayne Rigsby".to_string(),
+            episodes: 132,
+            role_label: "Oyuncu".to_string(),
+            is_known_for: true,
+        }];
+        let cr = vec![
+            FilmographyItem {
+                id: "tt1196946".to_string(),
+                media_type: "series".to_string(),
+                title: "The Mentalist".to_string(),
+                year: Some(2008),
+                end_year: Some(2015),
+                rating: Some(8.2),
+                votes: 210_000,
+                poster: None,
+                character: String::new(),
+                episodes: 132,
+                role_label: "Oyuncu".to_string(),
+                is_known_for: false,
+            },
+            FilmographyItem {
+                id: "tt2179136".to_string(),
+                media_type: "movie".to_string(),
+                title: "American Sniper".to_string(),
+                year: Some(2014),
+                end_year: None,
+                rating: Some(7.3),
+                votes: 530_000,
+                poster: Some("https://img.test/as.jpg".to_string()),
+                character: "Ranger One".to_string(),
+                episodes: 0,
+                role_label: "Oyuncu".to_string(),
+                is_known_for: false,
+            },
+        ];
+        let (out_kf, out_series, out_movies) = merge_filmography_items(kf, cr, vec![]);
+        assert_eq!(out_series.len(), 1);
+        assert_eq!(out_movies.len(), 1);
+        assert_eq!(out_series[0].character, "Wayne Rigsby");
+        assert_eq!(out_series[0].episodes, 132);
+        assert!(out_kf.iter().any(|x| x.id == "tt1196946"));
     }
 }

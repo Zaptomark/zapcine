@@ -13,7 +13,7 @@ import {
   renderDetail, clearDetailBackground, closeWatchDrawer, refreshActiveDetailProgress,
 } from './detail.js';
 import {
-  startPlayback, startLivePlayback, isPlayerActive, handlePlayerKeyDown, handlePlayerKeyUp,
+  startPlayback, startLivePlayback, stopPlayerAndExit, isPlayerActive, handlePlayerKeyDown, handlePlayerKeyUp,
   handleWatchPartyEvent, handleRemotePlayerCommand,
 } from './player.js';
 import { loadLocalSubtitleText } from './substudio.js';
@@ -39,7 +39,7 @@ const callbacks = {
   openDiaryModal: (meta) => openDiaryModal(meta),
   openHeatmapModal: (meta, onPick) => openHeatmapModal(meta, onPick),
   openFranchiseModal: (meta) => openFranchiseModal(meta, callbacks),
-  openCastModal: (person) => openCastModal(person, callbacks),
+  openCastModal: (person, nmId = null) => openCastModal(person, callbacks, nmId),
   openCollectionPicker: (item) => openCollectionPicker(item),
   openProfiles: () => openProfileSwitcherModal(callbacks),
   openOstModal: (meta) => openOstModal(meta),
@@ -107,7 +107,10 @@ function navigate(route) {
   else if (route === 'settings') renderSettings(callbacks);
 }
 
-function openDetail(type, id, opts = {}) {
+async function openDetail(type, id, opts = {}) {
+  if (isPlayerActive()) {
+    await stopPlayerAndExit(true);
+  }
   if (state.route !== 'detail') {
     state.history.push(state.route);
   }

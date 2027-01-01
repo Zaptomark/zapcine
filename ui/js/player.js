@@ -351,7 +351,7 @@ async function syncProgress(force = false) {
   await recordPlaybackProgress(meta, episode, streamId, mpv.time, mpv.duration).catch(() => {});
 }
 
-export async function stopPlayerAndExit() {
+export async function stopPlayerAndExit(skipReturnNav = false) {
   clearInterval(pollTimer);
   clearTimeout(hudIdleTimer);
   clearTimeout(sleepTimerHandle);
@@ -402,8 +402,10 @@ export async function stopPlayerAndExit() {
   const meta = activeSession?.meta;
   const wasLive = Boolean(activeSession?.isLive);
   activeSession = null;
-  if (wasLive) cb?.navigate?.('livetv');
-  else if (cb && meta) cb.openDetail(meta.type, meta.id);
+  if (!skipReturnNav) {
+    if (wasLive) cb?.navigate?.('livetv');
+    else if (cb && meta) cb.openDetail(meta.type, meta.id);
+  }
 }
 
 async function pickHealthyStreamFromPool(rawStreams, mediaId) {
@@ -3113,7 +3115,7 @@ export async function toggleXRayPanel() {
   }
 
   const renderActorRow = (a, isGuest = false) => `
-    <div class="xray-actor-row" data-xray-actor="${escHtml(a.name)}">
+    <div class="xray-actor-row" data-xray-actor="${escHtml(a.name)}" data-xray-nmid="${escHtml(a.imdb_name_id || '')}" title="${escHtml(a.name)} — Tüm dizi ve filmlerini gör">
       ${a.photo
         ? `<img class="xray-actor-photo" src="${escHtml(a.photo)}" alt="" onerror="this.style.display='none'" />`
         : `<div class="xray-actor-photo">${escHtml((a.name || '?')[0].toUpperCase())}</div>`}
@@ -3124,6 +3126,7 @@ export async function toggleXRayPanel() {
         </div>
         ${a.character ? `<div style="font-size:11.5px;color:#fda4af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(a.character)}</div>` : ''}
       </div>
+      <span style="color:var(--text-muted);font-size:16px;font-weight:600;opacity:0.65;flex-shrink:0">›</span>
     </div>
   `;
 
@@ -3134,7 +3137,7 @@ export async function toggleXRayPanel() {
     <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">
       ${data.rating ? `<span class="imdb-pill">★ IMDb ${escHtml(data.rating)}</span>` : ''}
       ${epTag ? `<span class="meta-chip">${escHtml(epTag)}</span>` : ''}
-      ${data.director?.length ? `<span class="meta-chip">Yön: ${escHtml(data.director.slice(0, 2).join(', '))}</span>` : ''}
+      ${(data.director || []).slice(0, 2).map(d => `<button type="button" class="meta-chip" data-xray-actor="${escHtml(d)}" data-xray-nmid="" style="cursor:pointer;border:1px solid rgba(255,255,255,0.12)" title="${escHtml(d)} filmografisi">Yön: ${escHtml(d)}</button>`).join('')}
       <button class="btn btn-soft btn-sm" style="margin-left:auto;height:26px;padding:0 10px;font-size:11.5px" id="xray-ost-btn">🎵 OST</button>
     </div>
     ${data.tr_plot ? `<div style="font-size:12px;line-height:1.5;color:#d1d5db;background:rgba(255,255,255,0.04);padding:10px;border-radius:10px">${escHtml(data.tr_plot)}</div>` : ''}
@@ -3153,8 +3156,7 @@ export async function toggleXRayPanel() {
   });
   body.querySelectorAll('[data-xray-actor]').forEach(row => {
     row.onclick = () => {
-      toast(`${row.dataset.xrayActor} yapımları aranıyor...`);
-      activeSession?.callbacks?.openCastModal?.(row.dataset.xrayActor);
+      activeSession?.callbacks?.openCastModal?.(row.dataset.xrayActor, row.dataset.xrayNmid || null);
     };
   });
 }
