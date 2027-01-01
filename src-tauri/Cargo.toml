@@ -1,6 +1,6 @@
 [package]
 name = "zapcine"
-version = "4.0.5"
+version = "4.0.6"
 description = "ZapCine — Standalone Rust + Tauri v2 + libmpv 4K HDR Media Center (Pure-Rust P2P)"
 authors = ["Zaptomark"]
 edition = "2021"
@@ -40,6 +40,7 @@ windows = { version = "0.58", features = [
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Controls",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_Security_Cryptography",
     "Win32_System_Memory",

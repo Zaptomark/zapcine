@@ -157,6 +157,7 @@ impl MpvEngine {
             set_opt("hwdec", "auto-safe");
             set_opt("vo", "gpu");
             set_opt("gpu-api", "d3d11");
+            set_opt("background-color", "#000000");
             set_opt("keep-open", "yes");
             set_opt("volume-max", "200");
             set_opt("cache", "yes");

@@ -83,6 +83,9 @@ body.cc-player-active #view-player {
   background: transparent !important;
   background-color: transparent !important;
   background-image: none !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 body.cc-player-active #app,
 body.cc-player-active #opaque-backdrop,

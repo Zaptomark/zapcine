@@ -1,5 +1,25 @@
 use tauri::WebviewWindow;
 
+/// Replaces the Win32 window class background brush with pure BLACK_BRUSH so sub-pixel
+/// DPI rounding behind transparent WebView2 / embedded libmpv can never bleed white at edges.
+#[cfg(target_os = "windows")]
+pub fn set_window_black_brush(hwnd_raw: i64) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH};
+    use windows::Win32::UI::WindowsAndMessaging::{SetClassLongPtrW, GCLP_HBRBACKGROUND};
+
+    let hwnd = HWND(hwnd_raw as *mut std::ffi::c_void);
+    unsafe {
+        let brush = GetStockObject(BLACK_BRUSH);
+        if !brush.is_invalid() {
+            SetClassLongPtrW(hwnd, GCLP_HBRBACKGROUND, brush.0 as isize);
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn set_window_black_brush(_hwnd_raw: i64) {}
+
 #[cfg(target_os = "windows")]
 pub fn apply_dark_crimson_titlebar(window: &WebviewWindow, caption_bgr: u32, border_bgr: u32) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -8,6 +28,8 @@ pub fn apply_dark_crimson_titlebar(window: &WebviewWindow, caption_bgr: u32, bor
 
     if let Ok(handle) = window.window_handle() {
         if let RawWindowHandle::Win32(win32) = handle.as_raw() {
+            let hwnd_raw = win32.hwnd.get() as i64;
+            set_window_black_brush(hwnd_raw);
             let hwnd = HWND(win32.hwnd.get() as *mut std::ffi::c_void);
             unsafe {
                 let dark: i32 = 1;
@@ -60,7 +82,7 @@ pub fn get_hwnd_i64(_window: &WebviewWindow) -> Option<i64> {
 }
 
 /// Ensures any mpv child HWND inside the Tauri main window sits at HWND_BOTTOM
-/// (behind WebView2's transparent surface) and passes mouse/keyboard input to WebView2.
+/// (behind WebView2's transparent surface) and covers the full client rect with zero 1px gaps.
 #[cfg(target_os = "windows")]
 pub fn sync_mpv_child_behind_webview(parent_hwnd: i64) {
     use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
@@ -96,6 +118,7 @@ pub fn sync_mpv_child_behind_webview(parent_hwnd: i64) {
         BOOL(1)
     }
 
+    set_window_black_brush(parent_hwnd);
     unsafe {
         let parent = HWND(parent_hwnd as *mut std::ffi::c_void);
         let _ = EnumChildWindows(parent, Some(enum_proc), LPARAM(parent_hwnd as isize));
@@ -118,8 +141,12 @@ pub struct SavedWin32Placement {
 #[derive(Clone, Copy)]
 pub struct SavedWin32Placement;
 
-/// Atomic, synchronous Raymond-Chen Win32 borderless fullscreen (zero tao async race,
-/// zero taskbar/maximized glitch, exact restoration of normal or maximized bounds!).
+/// Atomic, synchronous Raymond-Chen Win32 borderless fullscreen with Windows 11 DWM chrome stripped:
+/// - Disables DWM non-client rendering (`DWMWA_NCRENDERING_POLICY = DISABLED`)
+/// - Removes 1px Windows 11 border (`DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`)
+/// - Disables corner rounding (`DWMWA_WINDOW_CORNER_PREFERENCE = DONOTROUND`)
+/// - Resets DWM extended frame margins to 0 (eliminates the 1px light top hairline at y=0!)
+/// - Promotes window to pure borderless `WS_POPUP` across `mi.rcMonitor` for zero-edge DirectFlip presentation.
 #[cfg(target_os = "windows")]
 pub fn apply_win32_fullscreen(
     hwnd_raw: i64,
@@ -128,18 +155,23 @@ pub fn apply_win32_fullscreen(
 ) -> bool {
     use std::mem::size_of;
     use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Graphics::Dwm::{
+        DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMWINDOWATTRIBUTE,
+    };
     use windows::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
+    use windows::Win32::UI::Controls::MARGINS;
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindowLongW, GetWindowPlacement, SetWindowLongW, SetWindowPlacement, SetWindowPos,
         GWL_EXSTYLE, GWL_STYLE, HWND_TOP, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOOWNERZORDER,
-        SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, WINDOWPLACEMENT, WS_CAPTION, WS_EX_CLIENTEDGE,
-        WS_EX_DLGMODALFRAME, WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE, WS_MAXIMIZEBOX,
-        WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME,
+        SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, WINDOWPLACEMENT, WS_BORDER, WS_CAPTION,
+        WS_DLGFRAME, WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME, WS_EX_STATICEDGE, WS_EX_WINDOWEDGE,
+        WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
     };
 
     let hwnd = HWND(hwnd_raw as *mut std::ffi::c_void);
+    set_window_black_brush(hwnd_raw);
     unsafe {
         if enable {
             if saved_slot.is_none() {
@@ -174,6 +206,8 @@ pub fn apply_win32_fullscreen(
 
             let strip_style = (WS_CAPTION.0
                 | WS_THICKFRAME.0
+                | WS_BORDER.0
+                | WS_DLGFRAME.0
                 | WS_MINIMIZEBOX.0
                 | WS_MAXIMIZEBOX.0
                 | WS_SYSMENU.0
@@ -183,8 +217,38 @@ pub fn apply_win32_fullscreen(
                 | WS_EX_CLIENTEDGE.0
                 | WS_EX_STATICEDGE.0) as i32;
 
-            SetWindowLongW(hwnd, GWL_STYLE, base_style & !strip_style);
+            SetWindowLongW(hwnd, GWL_STYLE, (base_style & !strip_style) | (WS_POPUP.0 as i32));
             SetWindowLongW(hwnd, GWL_EXSTYLE, base_ex & !strip_ex);
+
+            // Strip Windows 11 DWM border, rounded corners, and 1px top hairline completely
+            let ncrp_disabled: i32 = 1; // DWMNCRP_DISABLED
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWINDOWATTRIBUTE(2),
+                &ncrp_disabled as *const _ as *const _,
+                size_of::<i32>() as u32,
+            );
+            let corner_none: i32 = 1; // DWMWCP_DONOTROUND
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWINDOWATTRIBUTE(33),
+                &corner_none as *const _ as *const _,
+                size_of::<i32>() as u32,
+            );
+            let border_none: u32 = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWINDOWATTRIBUTE(34),
+                &border_none as *const _ as *const _,
+                size_of::<u32>() as u32,
+            );
+            let zero_margins = MARGINS {
+                cxLeftWidth: 0,
+                cxRightWidth: 0,
+                cyTopHeight: 0,
+                cyBottomHeight: 0,
+            };
+            let _ = DwmExtendFrameIntoClientArea(hwnd, &zero_margins);
 
             let _ = SetWindowPos(
                 hwnd,
@@ -200,6 +264,22 @@ pub fn apply_win32_fullscreen(
         } else {
             if let Some(saved) = saved_slot.take() {
                 use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWMAXIMIZED};
+                // Restore Windows 11 DWM non-client chrome & rounded corners cleanly
+                let ncrp_default: i32 = 0; // DWMNCRP_USEWINDOWSTYLE
+                let _ = DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWINDOWATTRIBUTE(2),
+                    &ncrp_default as *const _ as *const _,
+                    size_of::<i32>() as u32,
+                );
+                let corner_default: i32 = 0; // DWMWCP_DEFAULT
+                let _ = DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWINDOWATTRIBUTE(33),
+                    &corner_default as *const _ as *const _,
+                    size_of::<i32>() as u32,
+                );
+
                 let restore_style = saved.style & !(WS_MAXIMIZE.0 as i32);
                 SetWindowLongW(hwnd, GWL_STYLE, restore_style);
                 SetWindowLongW(hwnd, GWL_EXSTYLE, saved.ex_style);
@@ -237,3 +317,4 @@ pub fn apply_win32_fullscreen(
         false
     }
 }
+

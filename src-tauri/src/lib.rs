@@ -137,7 +137,11 @@ async fn system_health(state: State<'_, AppState>) -> Result<Value, String> {
 }
 
 #[tauri::command]
-fn window_set_titlebar_theme(window: WebviewWindow, palette: String) {
+fn window_set_titlebar_theme(window: WebviewWindow, state: State<'_, AppState>, palette: String) {
+    // Never re-enable DWM border colors while borderless fullscreen is active
+    if state.fs_saved.lock().map(|g| g.is_some()).unwrap_or(false) {
+        return;
+    }
     let (caption, border) = match palette.as_str() {
         "bordo" => (0x000D061A, 0x00220A48),
         "cherry" => (0x00120722, 0x002D0E5C),
